@@ -127,11 +127,25 @@ function guardQuills(unit){
   unit.damage=function(...args){
     const [,source,game,options]=args
     if(source?.sp==='vxSpine' && game?.squad?.includes(this)){
+      // Wildlife can attack before our first update after a spawn or reload.
+      // Check once more here so that first shot follows the same rule.
+      if(distance(source,this)>quillReach(game,source,this))return
       args[3]={...options,zone:'torso'}
     }
     return damage.apply(this,args)
   }
   guarded.add(unit)
+}
+
+// Dropnauts gives a soldier a 44 metre sight circle in updateFog. Weather
+// shrinks that circle while the rifle keeps its full range. At 65% sight
+// a soldier can see 28.6 metres, so a 32 metre shot needs a closer target.
+// Use the shorter distance. Check the actual fog tile too, since the game
+// refreshes those tiles only four times a second. This last check belongs
+// only to fights against the player. Two AI armies can fight off screen.
+function quillReach(g,a,target){
+  if(g.squad?.includes(target)&&g.fog?.seen?.(a.pos.x,a.pos.z)===false)return -1
+  return Math.min(types.vxSpine[6],44*(g.fog?.sightK??1))
 }
 
 // 3. Giving each species its own rules
@@ -156,6 +170,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   }
   const rush={...definitions.vxSiege,speed:[1,3,12],damage:44}
   const brace={...definitions.vxSiege,speed:[1,2,.1]}
+  const quills=new WeakMap()
   // This state belongs to the current mission. Defaults come first so a
   // saved mission can overwrite them and older saves can omit newer fields.
   let state
@@ -216,6 +231,20 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         // A nearby Warrior shortens the attack delay by 20%. Once the Warrior
         // dies or moves out of range, the next update restores the usual stats.
         a.def=leader && distance(a,leader)<24 ? boosted[a.sp] : definitions[a.sp]
+        if(a.sp==='vxSpine'){
+          // Wildlife reads reach to decide whether to stop or chase. A getter
+          // checks sight at that instant, even when the target just changed.
+          // Keep a pair of definitions per animal so the Warrior can still
+          // change its attack speed without sharing one shooter's visibility.
+          let pair=quills.get(a)
+          if(!pair){
+            pair=[definitions.vxSpine,boosted.vxSpine].map(base=>({
+              ...base,get reach(){return quillReach(g,a,a.target)}
+            }))
+            quills.set(a,pair)
+          }
+          a.def=pair[a.def===boosted.vxSpine?1:0]
+        }
       }
     }
   }
@@ -775,6 +804,13 @@ export function campaignLayer(api,core){
     }
   })
   return {
+    // Space asks every system before launching an encounter. Its first
+    // check has no faction yet. Wait for the second check so a Hive world
+    // can still host another faction's raid. Remove this veto when the
+    // Hive has a ship of its own to fly instead of the generic fleet.
+    canEncounter(c,enemy,options){
+      if(enemy===hiveKey&&options?.kind==='raid')return false
+    },
     campaignInit:init,campaignLoaded:init,
     campaignUpdate(c,dt){
       lostSystem.delete(c)
@@ -1027,11 +1063,12 @@ export function installArmy(api,core,T){
       companions(u,g,'runner',6)
     }
     const d=t?distance(u,t):Infinity
-    const clear=t&&d<Math.max(27,def.reach)&&g.nav.los(u.pos.x,u.pos.z,t.pos.x,t.pos.z)
+    const reach=a.sp==='vxSpine'?quillReach(g,a,t):def.reach
+    const clear=t&&d<=Math.max(27,reach)&&g.nav.los(u.pos.x,u.pos.z,t.pos.x,t.pos.z)
     if(a.sp==='vxSiege'&&!a.charge&&clear&&d>8)a.charge=11
     const rushing=a.charge>8&&a.charge<=10
     u.speed=a.charge>10 ? .1 : rushing?12:def.speed[2]*(a.boost?1.18:1)
-    const canHit=clear&&d<=def.reach
+    const canHit=clear&&d<=reach
     // Infantry stop to aim when they have a target. Give the pathfinder
     // a destination and set the combat target only once we are in reach.
     u.target=canHit?t:null
@@ -1093,7 +1130,7 @@ export function installArmy(api,core,T){
 const fieldNotes={
   vxSkitter:['Swarm scout','Mandibles','Hunts in packs. A single bite is weak, but the pack can surround a wounded soldier.'],
   vxClaw:['Close assault','Scythe claws','Hunts in pairs and strikes from just beyond biting distance.'],
-  vxSpine:['Ranged hunter','Quill shot','Matches the base rifle’s range. Break its line of sight to stop the next shot.'],
+  vxSpine:['Ranged hunter','Quill shot','Matches base rifle range. Poor visibility forces it closer.'],
   vxGuard:['Brood leader','Blade arms','Nearby Hive creatures move faster and attack more often while this Warrior lives.'],
   vxSiege:['Siege beast','Ramming horns','Braces before a charge. Its horns hit hardest during the rush.'],
   vxMother:['Brood carrier','Crushing jaws','Hatches up to six Skitterlings at a time. Killing this army brood carrier leaves the planetary nest intact.']
