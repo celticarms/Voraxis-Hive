@@ -10,6 +10,7 @@
 // Sections 6 through 8 build and animate the 3D creatures.
 // Sections 9 through 13 follow an infestation from its first spore to a purge.
 // Section 14 shows how the tracker reads a campaign without changing it.
+// Section 15 connects the same creatures to army battles and reinforcements.
 //
 // In combat, g means the game, w means the wildlife system and a means one animal.
 // T holds the Three.js tools. dt is the number of game seconds since the last update.
@@ -71,7 +72,11 @@ export default async function setup(api) {
   // Wildlife and vehicles can finish loading later. Passing functions into
   // install lets each mission look them up when the mod actually needs them.
   const get=name=>window.__sys?.get?.(name) || window.__sys?.[name]
+  if(!core.hL?.prototype?.update||!core.hM?.raider?.setup||!core.eT?.unarmed||
+     typeof core.e1!=='function'||typeof core.pT!=='function'||typeof core.iq!=='function')
+    throw Error('Voraxis Hive cannot find the battle, terrain or faction functions on this build')
   install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core))
+  installArmy(api,core,three)
   showGalaxyEntry()
 }
 
@@ -419,7 +424,7 @@ class Brood {
   // 8. Turning game movement into animation
   // The game tells us whether this animal is visible through the fog.
   // Hide the whole model before skipping any animation work.
-  put({root,body,head,legs,arms,tail,dart},a,visible){
+  put({root,body,head,legs,arms,tail,dart},a,visible,attached=false){
     root.visible=visible
     if(!visible)return
 
@@ -428,8 +433,11 @@ class Brood {
     // the arm moves forward and returns to rest in a single strike.
     const {x,z}=a.pos, cycle=a.phase*Math.PI*2, step=Math.sin(cycle)*a.stride
     const swing=Math.sin(Math.PI*Math.max(0,a.atk))
-    root.position.set(x,(a.y||0)+(this.gy?.(x,z)||0),z)
-    root.rotation.y=a.yaw
+    // Army models inherit position and heading from the unit's own mesh.
+    if(!attached){
+      root.position.set(x,(a.y||0)+(this.gy?.(x,z)||0),z)
+      root.rotation.y=a.yaw
+    }
     // The native attack resolves on impact with a line-of-sight check.
     // Animate its quill along the same line without applying damage twice.
     if(dart){
@@ -472,11 +480,11 @@ class Brood {
 
 // 9. Campaign rules
 // Dropnauts requires a mod's new keys to begin with its mod ID.
-// The built-in Bloomborn roster covers ordinary faction encounters.
-// The six creatures in section 1 enter through our separate ground waves.
+// Use the same key for faction and roster. A reinforcement can arrive
+// with just the roster name, without an explicit faction field.
 const hiveKey='local.voraxis:hive'
 const faction={
-  name:'Voraxis Hive',short:'Voraxis',glyph:'hex',col:'#c77bff',roster:'bloomborn',
+  name:'Voraxis Hive',short:'Voraxis',glyph:'hex',col:'#c77bff',roster:hiveKey,
   aggression:1,rep0:-100,trades:false,bribable:false,galaxy:{systems:0},
   info:'A predatory swarm. Destroy the Broodmother on an infected world to break its colony.'
 }
@@ -501,6 +509,13 @@ export function campaignLayer(api,core){
     .every(k=>typeof m?.[k]==='function'))
   if(!war||typeof core.Oa!=='function'||!core.jP?.lost)
     throw Error('Voraxis needs the Dropnauts campaign war module')
+  // The game chooses a battle role before spawning the unit. Section 15
+  // translates those roles into species. Weights are relative chances.
+  api.patchTable({table:'ROSTERS',add:{[hiveKey]:{
+    name:faction.name,faction:hiveKey,aggression:1.25,fearless:true,landerChance:0,
+    names:['Voraxis'],vehicles:[],drones:[],air:[],
+    weights:{runner:8,raider:5,marksman:3,officer:2,heavy:1,corpsman:1}
+  }}})
   api.patchTable({table:'FACTIONS',add:{[hiveKey]:faction}})
   const track=tracker()
   const note=(c,s,p,text)=>war.warNote(c,'world','Voraxis • '+text,s.id,true,p.id,false,{faction:hiveKey})
@@ -801,5 +816,182 @@ function tracker(){
     const changed=c!==current
     current=c
     if(box&&(changed||second!==Math.floor(ledger(c)?.clock)))draw()
+  }
+}
+
+// 15. Turning army slots into alien creatures
+// Keep the unit the game created. Its ID connects the army, the targeting
+// system and the mission's casualty count. Replacing that object outright
+// would leave the commander waiting for a soldier who no longer exists.
+const roles={
+  runner:'vxSkitter',raider:'vxClaw',marksman:'vxSpine',officer:'vxGuard',
+  heavy:'vxSiege',corpsman:'vxMother',grenadier:'vxSpine',rocketeer:'vxSpine',
+  shield:'vxSiege',zealot:'vxClaw',stalker:'vxSkitter',sapper:'vxGuard'
+}
+function belongs(u){
+  const key=u.ai?.faction||u.faction
+  return key===hiveKey||(!key&&(u.ai?.roster||u.roster)===hiveKey)
+}
+
+export function installArmy(api,core,T){
+  const Unit=core.hL, templates=core.hM
+  const original=Unit.prototype.update
+  const animals=new WeakMap(), scenes=new WeakMap()
+  const kind=role=>roles[role]||(/^(v_|d_)/.test(role)?'vxSiege':'vxClaw')
+
+  // Share shapes and materials across the whole scene. The unit mesh owns
+  // its model, so removing that unit also removes the alien from the scene.
+  function dress(u,g,a){
+    if(a.mesh===u.mesh&&a.slot.root.parent===u.mesh)return
+    let rigs=scenes.get(g.scene)
+    if(!rigs)scenes.set(g.scene,rigs=new Map())
+    if(!rigs.has(a.sp))rigs.set(a.sp,new Brood(g.scene,T,a.sp))
+    const rig=a.rig=rigs.get(a.sp)
+    if(a.slot)a.slot.root.removeFromParent()
+    a.slot=rig.alloc()
+    rig.slots.delete(a.slot)
+    a.mesh=u.mesh
+    u.body.pool=null
+    for(const child of u.mesh.children)child.visible=false
+    u.mesh.scale.setScalar(1)
+    u.mesh.add(a.slot.root)
+  }
+
+  function convert(u,g){
+    if(animals.has(u))return animals.get(u)
+    const sp=kind(u.role),def=core.za[sp]
+    const health=u.maxHp>0?Math.min(1,u.hp/u.maxHp):1
+    const a={sp,def,pos:u.pos,yaw:u.yaw||0,phase:0,stride:0,head:0,flinch:0,
+      atk:0,death:0,fall:1,age:0,alive:true,scan:0,repath:0,bite:0,charge:0,hatch:12}
+    animals.set(u,a)
+    u.faction=u.roster=hiveKey
+    u.name=def.name
+    u.hp=Math.ceil(def.hp*health)
+    u.maxHp=def.hp
+    u.speed=def.speed[2]
+    u.weapon=u.weaponKey='unarmed'
+    u.w=core.eT.unarmed
+    u.ammo=null
+    u.grenades=0
+    u.fearless=true
+    u.blood='blight'
+    u.frontArmour=0
+    u.zones={head:0,torso:0,arm:0,leg:0}
+    u.mods.tough=1/(1-def.armour)
+    dress(u,g,a)
+    return a
+  }
+
+  // Intercept the normal setup before a vehicle or drone role can create
+  // a second unit. For a spawn with no faction, let the game resolve the
+  // site's owner first. A non-Hive unit keeps its usual equipment and AI.
+  for(const template of new Set(Object.values(templates))){
+    const setup=template.setup
+    if(typeof setup!=='function')continue
+    template.setup=function(u,g,...rest){
+      // Anonymous patrols inherit their faction from the landing site.
+      // Resolve this before a heavy slot can turn into a crewed vehicle.
+      if(u.side==='hostile'&&!u.ai?.faction&&!u.ai?.roster&&!u.faction&&!u.roster&&core.iq(g)===hiveKey)
+        u.faction=hiveKey
+      if(u.side==='hostile'&&belongs(u)){convert(u,g);return}
+      const result=setup.call(this,u,g,...rest)
+      if(u.side==='hostile'&&belongs(u)&&!u.replacement)convert(u,g)
+      return result
+    }
+  }
+
+  // Look for opponents four times a second instead of checking every
+  // possible pair on every frame. Never target a member of the same Hive.
+  function scan(u,g,a){
+    let best=Infinity
+    a.target=null
+    a.boost=false
+    let young=0
+    for(const v of g.units){
+      if(v===u||!active(v))continue
+      const d=distance(u,v)
+      if(belongs(v)){
+        const sp=animals.get(v)?.sp
+        if(sp==='vxGuard'&&d<24)a.boost=true
+        if(sp==='vxSkitter')young++
+        continue
+      }
+      if(v.civilian||v.neutral||typeof v.damage!=='function'||!core.e1(u,v,g))continue
+      const score=d*(a.sp==='vxSiege'&&v.isVehicle ? .5 : 1)
+      if(score<best){best=score;a.target=v}
+    }
+    a.young=young
+  }
+
+  function battle(u,g,a,dt){
+    a.age+=dt
+    a.bite-=dt
+    a.charge=Math.max(0,a.charge-dt)
+    a.atk=a.atk>0&&a.atk+dt/.38<1?a.atk+dt/.38:0
+    a.flinch=Math.max(0,1-(g.time-u.lastHit)*4)
+    if((a.scan-=dt)<=0||a.target&&!active(a.target)){
+      scan(u,g,a)
+      a.scan=.25
+    }
+    const t=a.target,def=a.def
+    // Hatch through the normal spawn function. Each new Skitterling gets
+    // a real battle ID. The cap keeps a long siege from growing forever.
+    if(a.sp==='vxMother'&&t&&(a.hatch-=dt)<=0){
+      a.hatch=16
+      for(let i=0;i<Math.min(3,12-a.young);i++){
+        const cell=g.nav.nearestFree(u.pos.x+2*i-2,u.pos.z+2,4)
+        if(cell)g.spawnEnemy(g.nav.minX+cell[0]+.5,g.nav.minZ+cell[1]+.5,
+          {mode:'assault',faction:hiveKey,roster:hiveKey,team:u.ai?.team},'runner')
+      }
+    }
+    const d=t?distance(u,t):Infinity
+    const clear=t&&d<Math.max(27,def.reach)&&g.nav.los(u.pos.x,u.pos.z,t.pos.x,t.pos.z)
+    if(a.sp==='vxSiege'&&!a.charge&&clear&&d>8)a.charge=11
+    const rushing=a.charge>8&&a.charge<=10
+    u.speed=a.charge>10 ? .1 : rushing?12:def.speed[2]*(a.boost?1.18:1)
+    const canHit=clear&&d<=def.reach
+    // Infantry stop to aim when they have a target. Give the pathfinder
+    // a destination and set the combat target only once we are in reach.
+    u.target=canHit?t:null
+    const goal=t?.pos||u.ai?.goal||u.ai?.obj||u.ai?.home
+    if(canHit){
+      u.path=null
+      u.yaw=Math.atan2(t.pos.x-u.pos.x,t.pos.z-u.pos.z)
+      if(a.bite<=0){
+        a.atk=.001
+        a.bite=def.bite*(a.boost ? .8 : 1)
+        u.lastShot=g.time
+        t.damage(rushing?44:def.damage,u,g,{zone:'torso'})
+      }
+    }else if(goal&&(a.repath-=dt)<=0){
+      a.repath=.7
+      u.setPath(g.nav.findPath(u.pos.x,u.pos.z,goal.x,goal.z))
+    }
+    const moving=u.stepMove(dt,g,g.nav)
+    u.stepSep(dt,g,g.nav,moving)
+    a.phase=(a.phase+dt*(moving?3:.25))%1
+    a.stride=moving?1:0
+    a.pos=u.pos
+    a.yaw=u.yaw
+    // Navigation uses the flat map. Sample terrain separately so the
+    // creature and selection ring follow ramps and hills together.
+    u.gy=core.pT(g,u.pos.x,u.pos.z)
+    u.mesh.position.set(u.pos.x,u.gy,u.pos.z)
+    u.mesh.rotation.y=u.yaw
+    u.ring.position.set(u.pos.x,u.gy+.08,u.pos.z)
+    u.ring.visible=!!u.selected
+    a.rig.put(a.slot,a,true,true)
+  }
+
+  // Saves can reconstruct a unit without calling spawnEnemy. Catch it on
+  // the first update too. The original update still handles death and
+  // removal, including the standard victory and defeat checks.
+  Unit.prototype.update=function(dt,g){
+    let a=animals.get(this)
+    if(!a&&this.side==='hostile'&&belongs(this)&&this.alive)a=convert(this,g)
+    if(!a||!this.alive)return original.call(this,dt,g)
+    dress(this,g,a)
+    if(!this.mounted&&!this.boarded&&!this.extracted&&!(this.frozen>g.time))
+      battle(this,g,a,dt)
   }
 }
