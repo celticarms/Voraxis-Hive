@@ -30,7 +30,7 @@ const types = {
   // to shoot back. These are base values. The game still resolves wounds.
   vxSkitter: ['Skitterling',10,.02,10,3,.92,1.45,.49],
   vxClaw: ['Riftclaw',48,.18,8.4,9,1.2,2.3,1],
-  vxSpine: ['Spinecaster',45,.08,5.8,8,2.6,29,.88],
+  vxSpine: ['Spinecaster',45,.08,5.8,6,2.6,32,.88],
   vxGuard: ['Hive Warrior',180,.32,6.6,17,1.45,2.7,1.32],
   vxSiege: ['Siege Behemoth',800,.46,4.1,29,1.85,3.9,2.1],
   vxMother: ['Broodmother',650,.27,2.8,15,2,3,1.7]
@@ -79,6 +79,10 @@ export default async function setup(api) {
   if(!core.hL?.prototype?.update||!core.hM?.raider?.setup||!core.eT?.unarmed||
      typeof core.e1!=='function'||typeof core.pT!=='function'||typeof core.iq!=='function')
     throw Error('Voraxis Hive cannot find the battle, terrain or faction functions on this build')
+  // Read the same range the squad uses to find targets. The fallback
+  // in section 1 is the base rifle's 32 metres in live combat.
+  const range=core.eT.rifle?.range
+  if(Number.isFinite(range)&&range>0)types.vxSpine[6]=range
   install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core))
   installArmy(api,core,three)
   showGalaxyEntry()
@@ -111,6 +115,25 @@ function showGalaxyEntry(){
   document.head.append(style)
 }
 
+// Wildlife sends damage without a body zone. Dropnauts can magnify that
+// hit and then roll a headshot. In our first test an eight-point quill
+// took 74 HP. Use the same torso rule as army quills so a head hit can
+// never get a bonus. Armour, bleeding and difficulty still belong to the
+// game. Preserve the original receiver and every other kind of damage.
+const guarded=new WeakSet()
+function guardQuills(unit){
+  if(guarded.has(unit)||typeof unit.damage!=='function')return
+  const damage=unit.damage
+  unit.damage=function(...args){
+    const [,source,game,options]=args
+    if(source?.sp==='vxSpine' && game?.squad?.includes(this)){
+      args[3]={...options,zone:'torso'}
+    }
+    return damage.apply(this,args)
+  }
+  guarded.add(unit)
+}
+
 // 3. Giving each species its own rules
 // The game exports its wildlife table under the short name za. We call it
 // species here. Start with the wild dog's chase and attack rules, then
@@ -133,7 +156,6 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   }
   const rush={...definitions.vxSiege,speed:[1,3,12],damage:44}
   const brace={...definitions.vxSiege,speed:[1,2,.1]}
-
   // This state belongs to the current mission. Defaults come first so a
   // saved mission can overwrite them and older saves can omit newer fields.
   let state
@@ -238,6 +260,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         }
       }
       const squad=g.squad?.filter(active)||[]
+      for(const unit of squad)guardQuills(unit)
       const eligible=squad.length && g.L && !g.L.underground && !g.L.sealed &&
         g.site.mode!=='outpost' && !g.extracting && !g.waveLive
       fight(g,w,dt,eligible && (!strategic||colony))
@@ -314,8 +337,12 @@ class Brood {
     // Color slots 0 through 4 are dark shell, violet, bone, muscle and amber.
     this.shell=new T.ag(1,1)
     this.spike=new T.d(1,1,6)
+    // A little light from the plates keeps the purple outline and pale
+    // spines readable on dark ground. The visibility check in put still
+    // hides the whole creature when the squad loses sight of it.
+    const glow=[0x351953,0x8039ac,0xb19470,0x842142,0xff740c]
     this.colors=[0x321d49,0x8747ae,0xffe0ad,0xb72d52,0xff922b].map((color,i)=>
-      new T.t({color,flatShading:true,emissive:i===4?0xff5200:0}))
+      new T.t({color,flatShading:true,emissive:glow[i]}))
   }
   alloc() {
 
@@ -1066,7 +1093,7 @@ export function installArmy(api,core,T){
 const fieldNotes={
   vxSkitter:['Swarm scout','Mandibles','Hunts in packs. A single bite is weak, but the pack can surround a wounded soldier.'],
   vxClaw:['Close assault','Scythe claws','Hunts in pairs and strikes from just beyond biting distance.'],
-  vxSpine:['Ranged hunter','Quill shot','Fires up to 29 m. Break its line of sight to stop the next shot.'],
+  vxSpine:['Ranged hunter','Quill shot','Matches the base rifle’s range. Break its line of sight to stop the next shot.'],
   vxGuard:['Brood leader','Blade arms','Nearby Hive creatures move faster and attack more often while this Warrior lives.'],
   vxSiege:['Siege beast','Ramming horns','Braces before a charge. Its horns hit hardest during the rush.'],
   vxMother:['Brood carrier','Crushing jaws','Hatches up to six Skitterlings at a time. Killing this army brood carrier leaves the planetary nest intact.']

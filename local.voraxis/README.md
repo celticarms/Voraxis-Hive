@@ -1,4 +1,6 @@
-# Voraxis Hive 0.4.2
+# Voraxis Hive 0.4.3
+
+Spinecasters deal 6 base damage. Quills against the squad use torso damage with no headshot bonus. Their range matches the base rifle. Night and fog can still hide distant shooters. All six species have brighter shells for night battles and remain hidden in fog.
 
 Skitterlings now deal 3 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
 
