@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A hostile faction spreads between planets, captures systems and fields six creatures. Ctrl+Shift+H tracks outbreaks. Kill Broodmothers to liberate worlds.",
   "script": "main.js"
 }

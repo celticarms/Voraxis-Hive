@@ -1,3 +1,27 @@
+// Voraxis Hive
+// Why are the comments so long?
+// I wrote this mod so you can learn from it, even if it's your first one.
+// The extra detail explains why each part works and what to expect when
+// you change it. For example, section 5 shows why a wave of eight can
+// bring just three Skitterlings to a newly infected planet.
+// If you already know the basics, use the guide below to jump ahead.
+//
+// Sections 1 through 5 cover creature stats, startup and combat.
+// Sections 6 through 8 build and animate the 3D creatures.
+// Sections 9 through 13 follow an infestation from its first spore to a purge.
+// Section 14 shows how the tracker reads a campaign without changing it.
+//
+// In combat, g means the game, w means the wildlife system and a means one animal.
+// T holds the Three.js tools. dt is the number of game seconds since the last update.
+// On the galaxy map, c is the campaign, s is a star system and p is a planet.
+// Here h holds the Hive's saved data and a holds one planet's infestation record.
+//
+// 1. Creature stats and wave sizes
+// Read each row from left to right.
+// Name, health, armor fraction, running speed, damage, seconds between attacks,
+// attack range and model scale. Section 3 gives these numbers their names.
+// For example, .18 gives a Riftclaw 18% armor before armor penetration.
+// Keep the keys like vxClaw stable. The game uses them to restore saved animals.
 const types = {
   vxSkitter: ['Skitterling',15,.02,10,4,.92,1.45,.49],
   vxClaw: ['Riftclaw',72,.18,8.4,12,1.2,2.3,1],
@@ -6,15 +30,27 @@ const types = {
   vxSiege: ['Siege Behemoth',800,.46,4.1,29,1.85,3.9,2.1],
   vxMother: ['Broodmother',650,.27,2.8,15,2,3,1.7]
 }
+
+// Each wave holds a time, a warning and pairs of species keys and counts.
+// For a first experiment, change the first 8 to 4 and restart the game.
+// In a fresh standalone encounter you'll see up to four Skitterlings.
+// Section 5 adjusts the times and counts for campaign colonies.
 const waves = [
   [20,'Scouts inbound',[['vxSkitter',8],['vxClaw',2]]],
   [75,'Warrior and spine battery',[['vxGuard',1],['vxSpine',3],['vxSkitter',4]]],
   [145,'Siege Behemoth and Broodmother',[['vxSiege',1],['vxMother',1]]]
 ]
+
+// The ground lies in the x and z directions. Height is y. Math.hypot gives
+// the straight-line distance along the ground, ignoring hills.
 const distance=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z)
 const active=u=>u?.alive && u.pos && !u.dead && !u.extracted && !u.boarded &&
   !u.indoors && !u.transit && !u.away && !u.civTraffic
 
+// 2. Loading the mod and showing it in Galaxy Options
+// Dropnauts calls this function once with the modding tools in api.
+// The game changes file names on updates. Preload links and the resource
+// history tell us which modules the game is already using.
 export default async function setup(api) {
   const base=new URL('./assets/',document.baseURI).href
   const files=[...document.querySelectorAll('link[rel="modulepreload"],script[type="module"][src]')]
@@ -22,39 +58,94 @@ export default async function setup(api) {
   const find=pattern=>files.find(url=>url?.startsWith(base)&&pattern.test(url))
   const boot=find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
   const threeURL=find(/\/three-[\w-]+\.js(?:\?.*)?$/)
+
+  // Some builds clear their resource history. Try the two known startup
+  // files only when we couldn't find the loaded one.
   const [core,three]=await Promise.all([
     boot?import(boot):import(base+'boot-Ic72MHNm.js').catch(()=>import(base+'boot-DDGX5QbZ.js')),
     import(threeURL||base+'three-DNGhLaq4.js')
   ])
   if(core.za?.wildDog?.temper!=='hostile'||!Object.isExtensible(core.za)||!three.ag||!three.J)
     throw Error('Voraxis Hive cannot find compatible wildlife and rendering modules')
+
+  // Wildlife and vehicles can finish loading later. Passing functions into
+  // install lets each mission look them up when the mod actually needs them.
   const get=name=>window.__sys?.get?.(name) || window.__sys?.[name]
   install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core))
+  showGalaxyEntry()
 }
 
+// The game rewrites both labels when a setting changes. Keep its numeric
+// controls untouched and show the additional campaign faction separately.
+function showGalaxyEntry(){
+  if(!document.head||document.getElementById('voraxis-galaxy'))return
+  const style=document.createElement('style')
+  style.id='voraxis-galaxy'
+
+  // CSS adds the label again whenever the menu rebuilds. The three choices
+  // still set the base power count. Section 10 adds the Hive to the war.
+  style.textContent=`
+    .m-gx #gx-sum::after {
+      content:" + Voraxis Hive";
+      color:#d7a5ff;
+    }
+    .m-gxrows .m-gxr:has(> #gxv-factions)::after {
+      content:"Voraxis Hive is included in addition to the selected powers.";
+      grid-column:1 / -1;
+      font:400 var(--fs-small) var(--font-body);
+      color:#d7a5ff;
+      border-left:2px solid #bb72ef;
+      background:rgba(169,91,216,.09);
+      padding:5px 9px;
+      margin-bottom:5px;
+    }`
+  document.head.append(style)
+}
+
+// 3. Giving each species its own rules
+// The game exports its wildlife table under the short name za. We call it
+// species here. Start with the wild dog's chase and attack rules, then
+// replace the fields that differ for each creature.
 export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   if(species?.wildDog?.temper!=='hostile'||!Object.isExtensible(species)||!T.ag||!T.J)
     throw Error('Voraxis Hive needs compatible wildlife and rendering modules')
   const boosted={}, definitions={}
+
+  // The brackets unpack a row from section 1. The three speed values cover
+  // walking, trotting and running. A Spinecaster's long reach lets it attack
+  // from a distance using the game's usual line-of-sight check.
   for(const [id,[name,hp,armour,run,damage,bite,reach,size]] of Object.entries(types)){
     const def=species[id]=definitions[id]={...species.wildDog,name,hp,armour,damage,bite,reach,
       speed:[1.1,run*.65,run],h:.94*size,stride:1.15*size,sight:70,pool:size*1.3}
+
+    // Make the Warrior bonus once. Switching between two definitions avoids
+    // multiplying the same bonus again on every update.
     boosted[id]={...def,speed:[1.2,run*.75,run*1.18],bite:bite*.8}
   }
   const rush={...definitions.vxSiege,speed:[1,3,12],damage:44}
   const brace={...definitions.vxSiege,speed:[1,2,.1]}
+
+  // This state belongs to the current mission. Defaults come first so a
+  // saved mission can overwrite them and older saves can omit newer fields.
   let state
   function reset(data){
     state={elapsed:0,wave:0,retry:0,hatch:12,charge:0,...data}
   }
   reset()
   const save=()=>({...state})
+
+  // 4. Special attacks and squad bonuses
+  // Only count active Hive creatures. A frozen animal belongs to an area
+  // the game has stopped simulating for now.
   function fight(g,w,dt,canSpawn){
     const hive=w.W.list.filter(a=>a.alive && !a.frozen && !a.hidden && Object.hasOwn(types,a.sp))
     const leader=hive.find(a=>a.sp==='vxGuard')
     for(const a of hive){
       if(a.sp==='vxSiege'){
         // Use native chase movement so even a rushing beast respects collision.
+
+        // Keep lowering the distance limit as we find closer vehicles.
+        // los checks for a clear line of sight before we switch targets.
         let closest=18
         for(const v of vehicles(g)){
           if(!active(v)||typeof v.damage!=='function')continue
@@ -65,6 +156,9 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
             a.state='chase'
           }
         }
+
+        // Count down from 11 seconds. The first second is a warning, the next
+        // two are the rush, and the last eight let the squad regroup.
         state.charge=Math.max(0,state.charge-dt)
         if(!state.charge && active(a.target)){
           const d=distance(a,a.target)
@@ -77,6 +171,9 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       } else if(a.sp==='vxMother'){
         if(canSpawn && (state.hatch-=dt)<=0){
           state.hatch=16
+
+          // For example, ten active Skitterlings leave room for two more.
+          // Refresh the target list so soldiers can spot the new arrivals.
           const room=12-hive.filter(b=>b.sp==='vxSkitter').length
           if(room>0){
             w.W.spawnAround('vxSkitter',a.pos.x,a.pos.z,Math.min(3,room),{role:'enc',spread:7})
@@ -84,10 +181,17 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
           }
         }
       } else if(a!==leader){
+
+        // A nearby Warrior shortens the attack delay by 20%. Once the Warrior
+        // dies or moves out of range, the next update restores the usual stats.
         a.def=leader && distance(a,leader)<24 ? boosted[a.sp] : definitions[a.sp]
       }
     }
   }
+
+  // 5. Running encounters and resuming saves
+  // Dropnauts calls these functions by name. A site save stores our data
+  // under the registered system name. A live save passes it back directly.
   const system={
     ...campaign,
     name:'hive',
@@ -97,6 +201,9 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
     update(g,dt){
       const w=wildlife()
       if(!g.site||!g.scene||!g.nav||w?.W?.game!==g||!w.rigs)return
+
+      // A rig draws all animals of one species. After a reload the old drawing
+      // slots are stale. Clearing them asks the game to allocate fresh models.
       for(const id of Object.keys(types)){
         if(w.rigs.get(id) instanceof Brood)continue
         w.rigs.get(id)?.dispose()
@@ -106,12 +213,18 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       if(!(dt>0))return
       const strategic=campaign && g.campaign?.systems?.length
       const colony=strategic && ledger(g.campaign)?.worlds[g.planet?.id]
+
+      // A planet can be infected again. A new serial number starts fresh waves
+      // even when the player returns to a site saved during an earlier outbreak.
       if(colony && state.serial!==colony.serial)reset({serial:colony.serial})
       let mother=false
       for(const a of w.W.list)if(Object.hasOwn(types,a.sp)){
         a.faction=hiveKey
         if(a.sp==='vxMother' && a.alive && !a.leaving){
           mother=true
+
+          // Wildlife saves the role string. Recover the colony number from it so
+          // a restored Broodmother can still trigger the purge in section 13.
           if(colony && a.role==='vx'+colony.serial)a.vxSerial=colony.serial
         }
       }
@@ -120,6 +233,9 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         g.site.mode!=='outpost' && !g.extracting && !g.waveLive
       fight(g,w,dt,eligible && (!strategic||colony))
       if(strategic&&!colony)return
+
+      // If the objective creature disappears before a kill is recorded, retry
+      // the boss wave after 15 seconds. Skip the Behemoth on that retry.
       if(colony && state.wave===3&&!mother){
         state.wave=2
         state.retry=state.elapsed+15
@@ -127,10 +243,17 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       }
       const wave=waves[state.wave]
       if(!eligible||!wave)return
+
+      // These times count from deployment. The second campaign wave arrives
+      // at 40 seconds, which is 30 seconds after the first one.
       const due=colony?[10,40,80][state.wave]:wave[0]
       if((state.elapsed+=dt)<Math.max(due,state.retry))return
       const nav=g.nav,p=squad[0].pos
       state.retry=state.elapsed+5
+
+      // Try sixteen directions around the first deployed soldier. Convert the
+      // navigation grid cell back to world coordinates. Adding half a cell
+      // puts the spawn center in the middle of the square.
       for(let i=0;i<16;i++){
         const angle=i*2.4+state.wave*2.1
         const cell=nav.nearestFree(p.x+52*Math.sin(angle),p.z+52*Math.cos(angle),5)
@@ -141,6 +264,9 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         for(const [sp,n] of wave[2]){
           if(colony && sp==='vxSiege' && (colony.stage<3||state.replace))continue
           const boss=colony && sp==='vxMother'
+
+          // Scale only the Skitterling count. A group of eight becomes three,
+          // six or eight as the colony grows. Math.ceil rounds fractions up.
           const amount=colony && sp==='vxSkitter'?Math.ceil(n*colony.stage/3):n
           const batch=w.W.spawnAround(sp,x,z,amount,{role:boss?'vx'+colony.serial:'enc',spread:11})
           for(const a of batch){
@@ -149,6 +275,8 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
           }
           count+=batch.length
         }
+
+        // If all placements failed, leave the wave number alone and try later.
         if(!count)continue
         state.wave++
         g.invalidateTargets?.()
@@ -161,6 +289,8 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   api.registerSystem(system)
   api.log('Voraxis Hive loaded')
 }
+
+// 6. Building a creature from reusable shapes
 // Wildlife handles visibility, terrain height, combat, death and serialization.
 class Brood {
   constructor(scene,T,id) {
@@ -168,24 +298,38 @@ class Brood {
     this.scene=scene
     this.T=T
     this.slots=new Set()
+
+    // T.ag makes a faceted shell and T.d makes a cone. All creatures of
+    // this species share those shapes and the same five materials.
+    // Color slots 0 through 4 are dark shell, violet, bone, muscle and amber.
     this.shell=new T.ag(1,1)
     this.spike=new T.d(1,1,6)
     this.colors=[0x321d49,0x8747ae,0xffe0ad,0xb72d52,0xff922b].map((color,i)=>
       new T.t({color,flatShading:true,emissive:i===4?0xff5200:0}))
   }
   alloc() {
+
+    // The root moves the entire animal. The body can lean or fall without
+    // changing the animal's position on the navigation grid.
     const T=this.T, root=new T.J(), body=new T.J(), legs=[], arms=[], tail=[]
     const id=this.id, size=types[id][7]
     root.name='fauna:'+id
     root.scale.setScalar(size)
     root.userData.fauna=true
     root.add(body)
+
+    // A joint is an empty group. Moving it also moves everything attached
+    // to it. A leg can swing at the hip while the foot stays attached.
     function joint(parent,x,y,z) {
       const j=new T.J()
       parent.add(j)
       j.position.set(x,y,z)
       return j
     }
+
+    // Each piece takes a parent, color number, position, scale and two
+    // rotations in radians. Set point to true for a cone. For example,
+    // the first body piece uses color 3 and stretches along the z axis.
     const piece=(parent,c,x,y,z,w,h,d,rx=0,rz=0,point=false)=>{
       const mesh=new T.v(point?this.spike:this.shell,this.colors[c])
       mesh.position.set(x,y,z)
@@ -204,6 +348,10 @@ class Brood {
     const head=joint(body,0,.04,.55)
     piece(head,0,0,0,.14,.31,.26,.43)
     piece(head,1,0,.14,.08,.34,.2,.48,.25)
+
+    // 7. Making the six silhouettes
+    // Here s means left or right. Multiplying x by -1 mirrors the same
+    // design across the body. The loop also builds a front and rear leg.
     for(const s of [-1,1]){
       piece(head,4,s*.21,.03,.4,.08,.055,.11)
       piece(head,2,s*.14,-.18,.47,.069,.34,.07,2.45,0,true)
@@ -214,6 +362,10 @@ class Brood {
         piece(leg,2,s*.35,-.47,-.09,.11,.69,.12,2.82,0,true)
         piece(leg,0,s*.35,-.76,.05,.095,.08,.24)
       }
+
+      // A continue skips the arm pieces for this side. Skitterlings get jaws,
+      // Spinecasters get quills and Broodmothers get egg sacs. Warriors and
+      // Behemoths keep their claws along with their extra armor.
       if(id==='vxSkitter'){
         piece(head,2,s*.22,-.09,.56,.09,.51,.08,1.4,s*.26,true)
         continue
@@ -248,6 +400,9 @@ class Brood {
       piece(arm,1,s*.41,.27,.47,.16,.15,.48,-.22)
       piece(arm,2,s*.41,-.07,.92,.14,.95,.17,2.67,s*-.18,true)
     }
+
+    // Attach each segment to the one before it. A small turn near the base
+    // moves the entire tail, while a turn at the tip moves just that piece.
     let link=body
     for(let i=0;i<6;i++){
       link=joint(link,0,i<3?-.09:.075,i?-.27:-.55)
@@ -260,9 +415,17 @@ class Brood {
     this.scene.add(root)
     return slot
   }
+
+  // 8. Turning game movement into animation
+  // The game tells us whether this animal is visible through the fog.
+  // Hide the whole model before skipping any animation work.
   put({root,body,head,legs,arms,tail,dart},a,visible){
     root.visible=visible
     if(!visible)return
+
+    // One full step runs from phase 0 to 1. Multiplying by two times pi
+    // turns that into a full sine wave. The attack uses half a wave so
+    // the arm moves forward and returns to rest in a single strike.
     const {x,z}=a.pos, cycle=a.phase*Math.PI*2, step=Math.sin(cycle)*a.stride
     const swing=Math.sin(Math.PI*Math.max(0,a.atk))
     root.position.set(x,(a.y||0)+(this.gy?.(x,z)||0),z)
@@ -273,6 +436,10 @@ class Brood {
       dart.visible=!!(a.alive && a.target?.pos && a.atk>0 && a.atk<.6)
       if(dart.visible){
         const dx=a.target.pos.x-x,dz=a.target.pos.z-z
+
+        // The root already faces the animal's heading. Subtract that heading
+        // to aim the quill relative to the model, then undo the model scale so
+        // the quill travels the right distance in the world.
         const theta=Math.atan2(dx,dz)-a.yaw
         const travel=Math.hypot(dx,dz)*a.atk/(.6*root.scale.x)
         dart.position.set(Math.sin(theta)*travel,1.25,Math.cos(theta)*travel)
@@ -284,10 +451,17 @@ class Brood {
     if(a.sp==='vxSiege' && a.def.speed[2]<1)body.rotation.x+=.35
     if(a.sp==='vxMother')body.scale.x=1+.05*Math.sin(a.age*3)
     head.rotation.x=.26*swing-.1*a.head
+
+    // Opposite corners step together. The minus sign makes the other pair
+    // move in the opposite direction. Delay each tail joint a little more.
     legs.forEach((l,i)=>l.rotation.x=(i===0||i===3?1:-1)*step*.66)
     arms.forEach((l,i)=>l.rotation.x=-.24+1.1*swing+(i?1:-1)*step*.14)
     tail.forEach((l,i)=>l.rotation.y=.17*Math.sin(cycle-i*.66))
   }
+
+  // The game calls flush after drawing a herd. Our meshes update directly.
+  // Removing one animal keeps the shared shapes alive for the rest.
+  // When the whole rig goes away, dispose frees those graphics resources.
   flush(){}
   release(slot){slot.root.removeFromParent();this.slots.delete(slot)}
   dispose(){
@@ -296,12 +470,19 @@ class Brood {
   }
 }
 
+// 9. Campaign rules
+// Dropnauts requires a mod's new keys to begin with its mod ID.
+// The built-in Bloomborn roster covers ordinary faction encounters.
+// The six creatures in section 1 enter through our separate ground waves.
 const hiveKey='local.voraxis:hive'
 const faction={
   name:'Voraxis Hive',short:'Voraxis',glyph:'hex',col:'#c77bff',roster:'bloomborn',
   aggression:1,rep0:-100,trades:false,bribable:false,galaxy:{systems:0},
   info:'A predatory swarm. Destroy the Broodmother on an infected world to break its colony.'
 }
+
+// One campaign cycle lasts 300 seconds. For a quick test in a separate
+// save, try 30. That also shortens the time a purged planet stays safe.
 const interval=300
 const levels=['','Spores','Nest','Hive world']
 const safeWorld=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
@@ -309,8 +490,13 @@ const safeWorld=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
 const landable=p=>p.sites?.some(s=>!s.orbitSite&&!['outpost','route'].includes(s.mode))
 const ledger=c=>c?.factions?.[hiveKey]?.brood
 
+// 10. Joining the war and starting the first outbreak
 // Keep state on the native, namespaced faction record so saves stay independent.
 export function campaignLayer(api,core){
+
+  // The game's short export names can change between releases. Find the
+  // war module by the operations we need. Oa refreshes territorial data
+  // and jP holds the game's faction definitions.
   const war=Object.values(core).find(m=>['joinWar','flipSystem','flipWorld','worldHolder','wardHeld','warNote']
     .every(k=>typeof m?.[k]==='function'))
   if(!war||typeof core.Oa!=='function'||!core.jP?.lost)
@@ -320,6 +506,9 @@ export function campaignLayer(api,core){
   const note=(c,s,p,text)=>war.warNote(c,'world','Voraxis • '+text,s.id,true,p.id,false,{faction:hiveKey})
   function seed(c,s,p){
     const h=ledger(c)
+
+    // Every new outbreak gets a unique number, even on a previously purged
+    // planet. Section 13 checks it before accepting a Broodmother kill.
     h.worlds[p.id]={stage:1,serial:++h.serial}
     note(c,s,p,'Spores detected on '+p.name+' in '+s.name+'. Kill the Broodmother outdoors. Ctrl+Shift+H opens the hive tracker.')
   }
@@ -327,12 +516,21 @@ export function campaignLayer(api,core){
     if(!c?.war||!c.factions||!c.systems?.length)return
     const row=c.factions[hiveKey]??={log:[],tributes:0}
     Object.assign(row,{rep:-100,war:true,forever:true,stance:'war',pact:false,ceasefire:0})
+
+    // Join once, at war with the existing members. Turning off conventional
+    // army recruitment leaves expansion to the spore rules in section 12.
     if(!c.war.members.includes(hiveKey)){
       const rel=Object.fromEntries(c.war.members.map(k=>[k,'war']))
       war.joinWar(c,hiveKey,{armies:false,rel})
     }
+
+    // An empty list of worlds can mean the player won. Only create the first
+    // outbreak when the campaign has never had a Hive record.
     if(row.brood){track(c);return}
     row.brood={worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
+
+    // Lower scores win. Favor unclaimed worlds and avoid isolated systems
+    // where spores would have no travel lanes to follow.
     const candidates=[]
     for(const s of c.systems)for(const p of s.planets){
       if(landable(p)&&!safeWorld(p)&&s.owner!=='player')
@@ -346,6 +544,11 @@ export function campaignLayer(api,core){
     }
     track(c)
   }
+
+  // 11. Capturing territory and returning it
+  // Two of four planets is a tie. Three give the Hive a majority.
+  // Passing worlds set to false changes the system flag while leaving
+  // individual planet ownership to the infestation rules.
   function control(c,s){
     const h=ledger(c)
     const majority=s.planets.filter(p=>war.worldHolder(p)===hiveKey).length>s.planets.length/2
@@ -361,6 +564,10 @@ export function campaignLayer(api,core){
       delete h.claims[s.id]
     }
   }
+
+  // Some worlds have a government record called a ward. Remember the
+  // fields that flipWorld changes so liberation can restore them.
+  // On worlds without a government, the game reads the simpler held field.
   function occupy(c,s,p,a){
     const owner=war.wardHeld(p)
     if(owner){
@@ -379,6 +586,9 @@ export function campaignLayer(api,core){
     const h=ledger(c), a=h.worlds[p.id]
     if(!a)return
     delete h.worlds[p.id]
+
+    // Store the turn when immunity expires. For a purge on turn 6, turn 10
+    // is the first time the planet can be selected for another outbreak.
     h.immune[p.id]=h.turn+4
     // Only reverse our own occupation. Keep subsequent third-party conquests.
     if(a.ward && war.wardHeld(p)===hiveKey){
@@ -397,6 +607,10 @@ export function campaignLayer(api,core){
     control(c,s)
     note(c,s,p,p.name+' purged. '+(Object.keys(h.worlds).length?'Spore resistance for four cycles.':'The last hive has fallen.'))
   }
+
+  // 12. Advancing the infestation by one campaign cycle
+  // Collect mature systems in a Set so each appears once. The pool holds
+  // eligible planets that had no infection at the start of this cycle.
   function advance(c){
     const h=ledger(c)
     h.turn++
@@ -408,6 +622,9 @@ export function campaignLayer(api,core){
           if(!safeWorld(p)&&landable(p)&&s.owner!=='player'&&!(h.immune[p.id]>h.turn))pool.push({s,p})
           continue
         }
+
+        // A rival can take a planet through the normal war simulation. If it
+        // does, clear the outbreak and respect the new owner's claim.
         if(safeWorld(p)||a.stage===3&&war.worldHolder(p)!==hiveKey){
           purge(c,s,p)
           continue
@@ -424,6 +641,10 @@ export function campaignLayer(api,core){
       if(sources.has(s.id)||h.claims[s.id])control(c,s)
     }
     if(!sources.size)return
+
+    // Read both directions of every travel lane. Only the original sources
+    // can send spores. On a route A to B to C, an outbreak at A can reach
+    // B this turn. It must wait for B to mature before reaching C through B.
     const frontier=new Set(sources)
     for(const [x,y] of c.lanes||[]){
       if(sources.has(x))frontier.add(y)
@@ -431,10 +652,17 @@ export function campaignLayer(api,core){
     }
     const targets=pool.filter(({s})=>frontier.has(s.id))
     if(targets.length){
+
+      // The remainder selects one valid index even as the list changes size.
+      // Calling seed only once limits the entire Hive to one new world per turn.
       const {s,p}=targets[h.turn%targets.length]
       seed(c,s,p)
     }
   }
+
+  // 13. Connecting a battlefield kill to the campaign
+  // Follow the serial from seed in section 10 through the role in section 5.
+  // A leftover Broodmother from an old invasion cannot clear a newer one.
   api.on('faunaKilled',(animal,killer,g)=>{
     if(animal?.sp!=='vxMother')return
     const c=g?.campaign,h=ledger(c),id=g?.planet?.id
@@ -451,6 +679,9 @@ export function campaignLayer(api,core){
       if(!ledger(c))init(c)
       const h=ledger(c)
       if(!h||!(dt>0))return
+
+      // Keep leftover seconds. If 310 seconds pass in one update, a 300-second
+      // cycle finishes and the next one already has ten seconds on its clock.
       h.clock+=dt
       while(h.clock>=interval){h.clock-=interval;advance(c)}
       track(c)
@@ -458,6 +689,7 @@ export function campaignLayer(api,core){
   }
 }
 
+// 14. Drawing the infestation tracker
 // Use text nodes for generated planet names. No changes to native map labels.
 function tracker(){
   if(typeof document==='undefined')return ()=>{}
@@ -471,6 +703,9 @@ function tracker(){
       const a=h.worlds[p.id]
       if(a)rows.push({name:s.name+' / '+p.name,stage:a.stage})
     }
+
+    // Show mature colonies first. Sort matching stages by system and planet
+    // name so the list stays easy to scan after every refresh.
     rows.sort((a,b)=>b.stage-a.stage||a.name.localeCompare(b.name))
     const title=document.createElement('strong')
     title.textContent='VORAXIS HIVE    •    '+rows.length+' infected'
@@ -491,6 +726,9 @@ function tracker(){
   }
   window.addEventListener('keydown',e=>{
     if(e.repeat||!e.ctrlKey||!e.shiftKey||e.code!=='KeyH'||!ledger(current))return
+
+    // Once the shortcut matches, keep the same key press from also issuing
+    // a game command. Pressing it a second time removes the panel.
     e.preventDefault()
     e.stopPropagation()
     if(box){box.remove();box=null;return}
@@ -501,6 +739,9 @@ function tracker(){
     draw()
   },true)
   return c=>{
+
+    // Only redraw an open panel when the displayed second changes or a
+    // different campaign loads. This avoids rebuilding it every frame.
     const changed=c!==current
     current=c
     if(box&&(changed||second!==Math.floor(ledger(c)?.clock)))draw()
