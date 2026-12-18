@@ -25,10 +25,11 @@
 // For example, .18 gives a Riftclaw 18% armor before armor penetration.
 // Keep the keys like vxClaw stable. The game uses them to restore saved animals.
 const types = {
-  // Several creatures can reach one soldier in the same second. Lowering
-  // each hit by a quarter keeps the pack large and gives the squad time
-  // to shoot back. These are base values. The game still resolves wounds.
-  vxSkitter: ['Skitterling',10,.02,10,3,.92,1.45,.49],
+  // A pack can surround one soldier. Six bites at one point each add up
+  // to six base damage. Keeping the pack size and bite interval unchanged
+  // lets us test how much the damage alone affects survival. Armour and
+  // wound rolls can still change how much health the soldier loses.
+  vxSkitter: ['Skitterling',10,.02,10,1,.92,1.45,.49],
   vxClaw: ['Riftclaw',48,.18,8.4,9,1.2,2.3,1],
   vxSpine: ['Spinecaster',45,.08,5.8,6,2.6,32,.88],
   vxGuard: ['Hive Warrior',180,.32,6.6,17,1.45,2.7,1.32],

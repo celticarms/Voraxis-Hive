@@ -1,4 +1,4 @@
-# Voraxis Hive 0.4.6
+# Voraxis Hive 0.4.7
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -6,7 +6,7 @@ Spinecasters deal 6 base damage. Quills against the squad use torso damage with 
 
 The Hive cannot start orbital raids until it has a ship of its own. Other factions can still raid, and ground invasions and infestation spread continue.
 
-Skitterlings now deal 3 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
+Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
