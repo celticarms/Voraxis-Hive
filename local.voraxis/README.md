@@ -1,4 +1,4 @@
-# Voraxis Hive 0.5.1
+# Voraxis Hive 0.5.2
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -6,7 +6,7 @@ Spinecasters deal 6 base damage. Quills against the squad use torso damage with 
 
 **Spore Arks** carry the Hive between planets and raid ships over mature Hive worlds. Each living ship has 850 hull, three guns, a violet carapace, paired tusks and pulsing amber spore sacs.
 
-Press **Ctrl+Shift+H** to see the destination and countdown. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. An interception costs the Hive that delivery. Its next launch still has to wait for production.
+Press **Ctrl+Shift+H** to see the destination and countdown. Drag the **Voraxis Hive** heading to move the tracker. It remembers its position when reopened during the same session and stays inside the game window when resized. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. An interception costs the Hive that delivery. Its next launch still has to wait for production.
 
 Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
 

@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.5.1",
-  "description": "Spores last 60 campaign minutes and nests last 120. Hive worlds persist until purged. The Hive takes 240 minutes to grow one Spore Ark. Ctrl+Shift+H shows timers and destinations.",
+  "version": "0.5.2",
+  "description": "Spores last 60 campaign minutes and nests last 120. Hive worlds persist until purged. The Hive takes 240 minutes to grow one Spore Ark. Ctrl+Shift+H opens the movable tracker. Drag its title to reposition it.",
   "script": "main.js"
 }

@@ -995,7 +995,57 @@ export function campaignLayer(api,core,T,space=()=>null){
 // Use text nodes for generated planet names. No changes to native map labels.
 function tracker(){
   if(typeof document==='undefined')return ()=>{}
-  let current,box,second=-1
+  let current,box,title,body,position,second=-1
+  // Pointer coordinates and a fixed panel both use viewport pixels. Keep
+  // the original grab offset so the panel never jumps under the cursor.
+  // Only save the position in this session. It belongs to the screen,
+  // so moving the tracker should never change a player's campaign save.
+  function place(){
+    if(!box||!position)return
+    const x=Math.max(0,Math.min(position.x,window.innerWidth-box.offsetWidth))
+    const y=Math.max(0,Math.min(position.y,window.innerHeight-box.offsetHeight))
+    Object.assign(box.style,{right:'auto',left:x+'px',top:y+'px'})
+  }
+  window.addEventListener('resize',place)
+  function open(){
+    box=document.createElement('aside')
+    box.style.cssText='position:fixed;top:12vh;right:2vw;width:min(370px,85vw);max-height:70vh;overflow:auto;z-index:2147483646;padding:16px;background:#141021f7;color:white;border:1px solid #8753ad;font:14px/1.5 system-ui;pointer-events:auto'
+    for(const event of ['pointerdown','pointermove','pointerup','mousedown','mousemove','mouseup','wheel','click'])
+      box.addEventListener(event,e=>e.stopPropagation())
+    title=document.createElement('strong')
+    title.style.cssText='display:block;margin-right:60px;color:#e1adff;cursor:grab;touch-action:none;user-select:none;padding:3px 0 9px'
+    title.title='Drag to move the Hive tracker'
+    const close=document.createElement('button')
+    close.textContent='Close'
+    close.style.cssText='float:right;cursor:pointer;color:white;background:#4a305d;border:0;padding:4px 9px'
+    close.onclick=()=>{box.remove();box=null}
+    body=document.createElement('div')
+    box.replaceChildren(close,title,body)
+
+    // Capture keeps delivering moves even when a fast drag leaves the
+    // header. Only rebuild the rows during a timer tick. Removing the
+    // header would also release capture in the middle of a drag.
+    let grab
+    title.onpointerdown=e=>{
+      if(e.button!==0||grab)return
+      e.preventDefault()
+      const rect=box.getBoundingClientRect()
+      grab={id:e.pointerId,x:e.clientX-rect.left,y:e.clientY-rect.top}
+      title.setPointerCapture(e.pointerId)
+      title.style.cursor='grabbing'
+    }
+    title.onpointermove=e=>{
+      if(grab&&grab.id===e.pointerId){
+        position={x:e.clientX-grab.x,y:e.clientY-grab.y}
+        place()
+      }
+    }
+    title.onlostpointercapture=title.onpointercancel=title.onpointerup=e=>{
+      if(grab?.id===e.pointerId){grab=null;title.style.cursor='grab'}
+    }
+    document.body.append(box)
+    draw()
+  }
   function draw(){
     const h=ledger(current)
     if(!box||!h)return
@@ -1009,19 +1059,13 @@ function tracker(){
     // Show mature colonies first. Sort matching stages by system and planet
     // name so the list stays easy to scan after every refresh.
     rows.sort((a,b)=>b.stage-a.stage||a.name.localeCompare(b.name))
-    const title=document.createElement('strong')
-    title.textContent='VORAXIS HIVE    •    '+rows.length+' infected'
-    title.style.color='#e1adff'
-    const close=document.createElement('button')
-    close.textContent='Close'
-    close.style.cssText='float:right;cursor:pointer;color:white;background:#4a305d;border:0;padding:4px 9px'
-    close.onclick=()=>{box.remove();box=null}
-    box.replaceChildren(close,title)
+    title.textContent='⠿  VORAXIS HIVE    •    '+rows.length+' infected'
+    body.replaceChildren()
     const add=(text,color)=>{
       const line=document.createElement('div')
       line.textContent=text
       line.style.cssText='padding:7px 0;border-bottom:1px solid #483657;color:'+color
-      box.append(line)
+      body.append(line)
     }
     if(h.ark){
       const a=h.ark,s=current.systems.find(x=>x.id===a.system)
@@ -1038,6 +1082,7 @@ function tracker(){
       const status=r.stage===3?'Until purged':minutes(r.left)+' to '+levels[r.stage+1]
       add(levels[r.stage]+'   ·   '+r.name+'   ·   '+status,['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
     }
+    place()
   }
   window.addEventListener('keydown',e=>{
     if(e.repeat||!e.ctrlKey||!e.shiftKey||e.code!=='KeyH'||!ledger(current))return
@@ -1047,11 +1092,7 @@ function tracker(){
     e.preventDefault()
     e.stopPropagation()
     if(box){box.remove();box=null;return}
-    box=document.createElement('aside')
-    box.style.cssText='position:fixed;top:12vh;right:2vw;width:min(370px,85vw);max-height:70vh;overflow:auto;z-index:2147483646;padding:16px;background:#141021f7;color:white;border:1px solid #8753ad;font:14px/1.5 system-ui;pointer-events:auto'
-    for(const event of ['pointerdown','mousedown','wheel','click'])box.addEventListener(event,e=>e.stopPropagation())
-    document.body.append(box)
-    draw()
+    open()
   },true)
   return c=>{
 
