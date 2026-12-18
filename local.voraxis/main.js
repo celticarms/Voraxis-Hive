@@ -2,8 +2,8 @@
 // Why are the comments so long?
 // I wrote this mod so you can learn from it, even if it's your first one.
 // The extra detail explains why each part works and what to expect when
-// you change it. For example, section 5 shows why a wave of eight can
-// bring just three Skitterlings to a newly infected planet.
+// you change it. For example, section 5 shows why a wave of 24 can
+// bring just eight Skitterlings to a newly infected planet.
 // If you already know the basics, use the guide below to jump ahead.
 //
 // Sections 1 through 5 cover creature stats, startup and combat.
@@ -24,8 +24,8 @@
 // For example, .18 gives a Riftclaw 18% armor before armor penetration.
 // Keep the keys like vxClaw stable. The game uses them to restore saved animals.
 const types = {
-  vxSkitter: ['Skitterling',15,.02,10,4,.92,1.45,.49],
-  vxClaw: ['Riftclaw',72,.18,8.4,12,1.2,2.3,1],
+  vxSkitter: ['Skitterling',10,.02,10,4,.92,1.45,.49],
+  vxClaw: ['Riftclaw',48,.18,8.4,12,1.2,2.3,1],
   vxSpine: ['Spinecaster',45,.08,5.8,8,2.6,29,.88],
   vxGuard: ['Hive Warrior',180,.32,6.6,17,1.45,2.7,1.32],
   vxSiege: ['Siege Behemoth',800,.46,4.1,29,1.85,3.9,2.1],
@@ -33,12 +33,12 @@ const types = {
 }
 
 // Each wave holds a time, a warning and pairs of species keys and counts.
-// For a first experiment, change the first 8 to 4 and restart the game.
-// In a fresh standalone encounter you'll see up to four Skitterlings.
+// For a first experiment, change the first 24 to 12 and restart the game.
+// In a fresh standalone encounter you'll see up to twelve Skitterlings.
 // Section 5 adjusts the times and counts for campaign colonies.
 const waves = [
-  [20,'Scouts inbound',[['vxSkitter',8],['vxClaw',2]]],
-  [75,'Warrior and spine battery',[['vxGuard',1],['vxSpine',3],['vxSkitter',4]]],
+  [20,'Scouts inbound',[['vxSkitter',24],['vxClaw',4]]],
+  [75,'Warrior and spine battery',[['vxGuard',1],['vxSpine',3],['vxSkitter',12]]],
   [145,'Siege Behemoth and Broodmother',[['vxSiege',1],['vxMother',1]]]
 ]
 
@@ -177,11 +177,11 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         if(canSpawn && (state.hatch-=dt)<=0){
           state.hatch=16
 
-          // For example, ten active Skitterlings leave room for two more.
+          // For example, 40 active Skitterlings leave room for two more.
           // Refresh the target list so soldiers can spot the new arrivals.
-          const room=12-hive.filter(b=>b.sp==='vxSkitter').length
+          const room=42-hive.filter(b=>b.sp==='vxSkitter').length
           if(room>0){
-            w.W.spawnAround('vxSkitter',a.pos.x,a.pos.z,Math.min(3,room),{role:'enc',spread:7})
+            w.W.spawnAround('vxSkitter',a.pos.x,a.pos.z,Math.min(6,room),{role:'enc',spread:7})
             g.invalidateTargets?.()
           }
         }
@@ -270,8 +270,8 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
           if(colony && sp==='vxSiege' && (colony.stage<3||state.replace))continue
           const boss=colony && sp==='vxMother'
 
-          // Scale only the Skitterling count. A group of eight becomes three,
-          // six or eight as the colony grows. Math.ceil rounds fractions up.
+          // Scale only the Skitterling count. A group of 24 becomes eight,
+          // 16 or 24 as the colony grows. Math.ceil rounds fractions up.
           const amount=colony && sp==='vxSkitter'?Math.ceil(n*colony.stage/3):n
           const batch=w.W.spawnAround(sp,x,z,amount,{role:boss?'vx'+colony.serial:'enc',spread:11})
           for(const a of batch){
@@ -514,7 +514,7 @@ export function campaignLayer(api,core){
   api.patchTable({table:'ROSTERS',add:{[hiveKey]:{
     name:faction.name,faction:hiveKey,aggression:1.25,fearless:true,landerChance:0,
     names:['Voraxis'],vehicles:[],drones:[],air:[],
-    weights:{runner:8,raider:5,marksman:3,officer:2,heavy:1,corpsman:1}
+    weights:{runner:12,raider:6,marksman:3,officer:2,heavy:1,corpsman:1}
   }}})
   api.patchTable({table:'FACTIONS',add:{[hiveKey]:faction}})
   const track=tracker()
@@ -886,6 +886,53 @@ export function installArmy(api,core,T){
     return a
   }
 
+  // Give each fresh light infantry slot a small pack. Only the original
+  // member can call for companions. Otherwise four runners would become
+  // sixteen, then sixty-four, as each generation called for the next.
+  // Mark the request during setup and spend it on the first active tick,
+  // once the game has finished placing the original unit on the map.
+  const spawning=new WeakSet()
+  function enlist(u,g){
+    const a=convert(u,g)
+    if(!spawning.has(g)&&!u.ai?.vxPack)
+      a.pack=a.sp==='vxSkitter'?3:a.sp==='vxClaw'?1:0
+  }
+
+  // A hatchling belongs beside its mother. Normal reinforcements can be
+  // moved to the map edge, so tell the game we've already picked a cell.
+  // Restore its previous setting even if another mod interrupts a spawn.
+  function companions(u,g,role,count){
+    const nav=g.nav,old=g._arrPut
+    if(!nav||!g.spawnEnemy||spawning.has(g))return
+    // Count live units again for each pack. Two mothers can hatch during
+    // the same frame, before either one's next target scan.
+    let room=role==='runner'?36:12
+    for(const v of g.units)if(v.alive&&!v.dead&&belongs(v)&&
+      (animals.get(v)?.sp||kind(v.role))===roles[role])room--
+    if(room<=0)return
+    spawning.add(g)
+    try{
+      g._arrPut=true
+      // Two adjacent packs can choose the same tile. Try another angle
+      // if the tile already holds a creature or a soldier. Limit retries
+      // so a blocked doorway never stalls the rest of the battle.
+      let remaining=Math.min(count,room)
+      for(let i=0;i<12&&remaining>0;i++){
+        const angle=i*2.4+u.yaw,r=2+(i%6)*.4
+        const cell=nav.nearestFree(u.pos.x+r*Math.sin(angle),u.pos.z+r*Math.cos(angle),2)
+        if(!cell)continue
+        const x=nav.minX+cell[0]+.5,z=nav.minZ+cell[1]+.5
+        if(Math.hypot(x-u.pos.x,z-u.pos.z)<1||!nav.los(u.pos.x,u.pos.z,x,z))continue
+        if(g.units.some(v=>active(v)&&Math.hypot(v.pos.x-x,v.pos.z-z)<.9))continue
+        g.spawnEnemy(x,z,{mode:'assault',faction:hiveKey,roster:hiveKey,team:u.ai?.team,vxPack:true},role)
+        remaining--
+      }
+    }finally{
+      spawning.delete(g)
+      g._arrPut=old
+    }
+  }
+
   // Intercept the normal setup before a vehicle or drone role can create
   // a second unit. For a spawn with no faction, let the game resolve the
   // site's owner first. A non-Hive unit keeps its usual equipment and AI.
@@ -897,9 +944,9 @@ export function installArmy(api,core,T){
       // Resolve this before a heavy slot can turn into a crewed vehicle.
       if(u.side==='hostile'&&!u.ai?.faction&&!u.ai?.roster&&!u.faction&&!u.roster&&core.iq(g)===hiveKey)
         u.faction=hiveKey
-      if(u.side==='hostile'&&belongs(u)){convert(u,g);return}
+      if(u.side==='hostile'&&belongs(u)){enlist(u,g);return}
       const result=setup.call(this,u,g,...rest)
-      if(u.side==='hostile'&&belongs(u)&&!u.replacement)convert(u,g)
+      if(u.side==='hostile'&&belongs(u)&&!u.replacement)enlist(u,g)
       return result
     }
   }
@@ -910,24 +957,26 @@ export function installArmy(api,core,T){
     let best=Infinity
     a.target=null
     a.boost=false
-    let young=0
     for(const v of g.units){
       if(v===u||!active(v))continue
       const d=distance(u,v)
       if(belongs(v)){
         const sp=animals.get(v)?.sp
         if(sp==='vxGuard'&&d<24)a.boost=true
-        if(sp==='vxSkitter')young++
         continue
       }
       if(v.civilian||v.neutral||typeof v.damage!=='function'||!core.e1(u,v,g))continue
       const score=d*(a.sp==='vxSiege'&&v.isVehicle ? .5 : 1)
       if(score<best){best=score;a.target=v}
     }
-    a.young=young
   }
 
   function battle(u,g,a,dt){
+    if(a.pack){
+      const count=a.pack
+      a.pack=0
+      companions(u,g,a.sp==='vxSkitter'?'runner':'raider',count)
+    }
     a.age+=dt
     a.bite-=dt
     a.charge=Math.max(0,a.charge-dt)
@@ -942,11 +991,7 @@ export function installArmy(api,core,T){
     // a real battle ID. The cap keeps a long siege from growing forever.
     if(a.sp==='vxMother'&&t&&(a.hatch-=dt)<=0){
       a.hatch=16
-      for(let i=0;i<Math.min(3,12-a.young);i++){
-        const cell=g.nav.nearestFree(u.pos.x+2*i-2,u.pos.z+2,4)
-        if(cell)g.spawnEnemy(g.nav.minX+cell[0]+.5,g.nav.minZ+cell[1]+.5,
-          {mode:'assault',faction:hiveKey,roster:hiveKey,team:u.ai?.team},'runner')
-      }
+      companions(u,g,'runner',6)
     }
     const d=t?distance(u,t):Infinity
     const clear=t&&d<Math.max(27,def.reach)&&g.nav.los(u.pos.x,u.pos.z,t.pos.x,t.pos.z)

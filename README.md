@@ -1,5 +1,5 @@
-# Voraxis Hive 0.3.1
+# Voraxis Hive 0.4.0
 
-Hides leftover human arms, restores creature identities and updates startup support.
+Sends fragile Skitterlings in packs and Riftclaws in pairs.
 
-[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.3.1/Voraxis-Hive-0.3.1.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
+[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.4.0/Voraxis-Hive-0.4.0.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
