@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Voraxis attacks in swarms of fragile Skitterlings and Riftclaws backed by four larger species. Ctrl+Shift+H tracks outbreaks. Kill the nest's Broodmother to purge a world.",
   "script": "main.js"
 }

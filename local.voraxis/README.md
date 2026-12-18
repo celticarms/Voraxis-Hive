@@ -1,8 +1,8 @@
-# Voraxis Hive 0.4.5
+# Voraxis Hive 0.4.6
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
-Spinecasters deal 6 base damage. Quills against the squad use torso damage with no headshot bonus. They retain base rifle range and use the squad's 44 metre sight radius scaled by visibility. At 65% visibility they must close to 28.6 metres and appear in squad vision before firing. All six species have brighter shells for night battles and remain hidden in fog.
+Spinecasters deal 6 base damage. Quills against the squad use torso damage with no headshot bonus. They retain base rifle range and use the rifle's targeting range scaled by visibility. At 65% visibility they must close to 20.8 metres and appear in squad vision before firing. All six species have brighter shells for night battles and remain hidden in fog.
 
 The Hive cannot start orbital raids until it has a ship of its own. Other factions can still raid, and ground invasions and infestation spread continue.
 

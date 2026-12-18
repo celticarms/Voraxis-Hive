@@ -130,6 +130,10 @@ function guardQuills(unit){
       // Wildlife can attack before our first update after a spawn or reload.
       // Check once more here so that first shot follows the same rule.
       if(distance(source,this)>quillReach(game,source,this))return
+      // Wildlife bites normally leave no firing time. Return Fire checks
+      // lastShot so nearby soldiers can identify the shooter even when
+      // armour absorbs the hit. Hold Fire still belongs to the player.
+      source.lastShot=game.time
       args[3]={...options,zone:'torso'}
     }
     return damage.apply(this,args)
@@ -137,15 +141,16 @@ function guardQuills(unit){
   guarded.add(unit)
 }
 
-// Dropnauts gives a soldier a 44 metre sight circle in updateFog. Weather
-// shrinks that circle while the rifle keeps its full range. At 65% sight
-// a soldier can see 28.6 metres, so a 32 metre shot needs a closer target.
-// Use the shorter distance. Check the actual fog tile too, since the game
+// Seeing a tile and acquiring a target use two different distances.
+// The map reveals 44 × 0.65 = 28.6 metres in poor visibility, but a rifle
+// can acquire a target at only 32 × 0.65 = 20.8 metres. Using the larger
+// circle lets a Spinecaster stop in a strip where rifles cannot reply.
+// Scale the rifle range directly. Check the actual fog tile too, since the game
 // refreshes those tiles only four times a second. This last check belongs
 // only to fights against the player. Two AI armies can fight off screen.
 function quillReach(g,a,target){
   if(g.squad?.includes(target)&&g.fog?.seen?.(a.pos.x,a.pos.z)===false)return -1
-  return Math.min(types.vxSpine[6],44*(g.fog?.sightK??1))
+  return types.vxSpine[6]*Math.min(1,g.fog?.sightK??1)
 }
 
 // 3. Giving each species its own rules
