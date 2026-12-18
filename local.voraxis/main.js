@@ -512,10 +512,63 @@ export function campaignLayer(api,core){
     h.worlds[p.id]={stage:1,serial:++h.serial}
     note(c,s,p,'Spores detected on '+p.name+' in '+s.name+'. Kill the Broodmother outdoors. Ctrl+Shift+H opens the hive tracker.')
   }
+  // 10a. Why the Hive never negotiates a truce
+  // Dropnauts makes peace automatically if either side has no systems
+  // or armies. Spores don't count as territory, so declaring a formal
+  // war at the start used to produce a truce in the very first news cycle.
+  //
+  // Read the current owners each time the game checks the relationship.
+  // This also covers a faction losing its last system during a battle,
+  // before our next campaign update. The creatures hunt in either state.
+  const guarded=new WeakSet()
+  const lostSystem=new WeakMap()
+  // The game offers surrender immediately after the last system falls,
+  // even if a surviving army can still fight. Keep the pair hostile
+  // through that handover, then check the surviving armies next update.
+  api.on('systemFlipped',(c,system,oldOwner)=>{
+    if(!oldOwner||!ledger(c))return
+    if(!lostSystem.has(c))lostSystem.set(c,new Set())
+    lostSystem.get(c).add(oldOwner)
+  })
+  function hasForces(c,key){
+    return c.systems.some(s=>s.owner===key)||
+      (!lostSystem.get(c)?.has(key)&&c.war.armies.some(a=>a.key===key))
+  }
+  function guardDiplomacy(c){
+    const w=c.war
+    const row=c.factions[hiveKey]
+    Object.assign(row,{rep:-100,war:true,forever:true,stance:'war',pact:false,
+      ally:false,vassal:null,nap:0,ceasefire:0})
+    for(const other of w.members){
+      if(other===hiveKey)continue
+      const pair=other<hiveKey?other+'|'+hiveKey:hiveKey+'|'+other
+      const rel=w.rel[pair]
+      if(!rel||guarded.has(rel))continue
+
+      // Each pair has its own record. Leave every other pair alone.
+      // wt counts seconds toward peace talks. With it held at zero,
+      // neither war weariness nor treaty offers reach the required time.
+      // Empty setters let the simulation carry on when it increments wt.
+      // JSON saves just the values. Loading a save installs the rules again.
+      const zero={configurable:true,enumerable:true,get(){return 0},set(_){}}
+      Object.defineProperties(rel,{
+        st:{configurable:true,enumerable:true,get(){
+          return hasForces(c,hiveKey)&&hasForces(c,other)?'war':'hostile'
+        },set(_){}},
+        wt:zero,truce:zero
+      })
+      guarded.add(rel)
+    }
+    // Older saves can contain signed agreements. Remove active ones
+    // involving the Hive without rewriting the campaign's news history.
+    const list=c.treaties?.list
+    if(Array.isArray(list))for(let i=list.length-1;i>=0;i--){
+      if(list[i]?.a===hiveKey||list[i]?.b===hiveKey)list.splice(i,1)
+    }
+  }
   function init(c){
     if(!c?.war||!c.factions||!c.systems?.length)return
     const row=c.factions[hiveKey]??={log:[],tributes:0}
-    Object.assign(row,{rep:-100,war:true,forever:true,stance:'war',pact:false,ceasefire:0})
 
     // Join once, at war with the existing members. Turning off conventional
     // army recruitment leaves expansion to the spore rules in section 12.
@@ -523,6 +576,7 @@ export function campaignLayer(api,core){
       const rel=Object.fromEntries(c.war.members.map(k=>[k,'war']))
       war.joinWar(c,hiveKey,{armies:false,rel})
     }
+    guardDiplomacy(c)
 
     // An empty list of worlds can mean the player won. Only create the first
     // outbreak when the campaign has never had a Hive record.
@@ -676,9 +730,11 @@ export function campaignLayer(api,core){
   return {
     campaignInit:init,campaignLoaded:init,
     campaignUpdate(c,dt){
+      lostSystem.delete(c)
       if(!ledger(c))init(c)
       const h=ledger(c)
       if(!h||!(dt>0))return
+      guardDiplomacy(c)
 
       // Keep leftover seconds. If 310 seconds pass in one update, a 300-second
       // cycle finishes and the next one already has ten seconds on its clock.
