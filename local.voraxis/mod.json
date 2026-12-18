@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.5.3",
-  "description": "Spores last 60 campaign minutes and nests last 120. Hive worlds persist until purged. The Hive takes 240 minutes to grow one Spore Ark. Ctrl+Shift+H opens the movable tracker. Drag its title to reposition it.",
+  "version": "0.5.4",
+  "description": "Face 3 waves on Spore worlds, 6 at Nests and 9 on Hive Worlds. Kill the final Broodmother to purge a planet. Ctrl+Shift+H tracks infestations and incoming Spore Arks.",
   "script": "main.js"
 }

@@ -1,5 +1,5 @@
-# Voraxis Hive 0.5.3
+# Voraxis Hive 0.5.4
 
-Strengthens the Broodmother as an infestation matures.
+Scales the assault to three, six or nine waves by stage.
 
-[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.5.3/Voraxis-Hive-0.5.3.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
+[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.5.4/Voraxis-Hive-0.5.4.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)

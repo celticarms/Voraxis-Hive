@@ -1,4 +1,4 @@
-# Voraxis Hive 0.5.3
+# Voraxis Hive 0.5.4
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -53,9 +53,21 @@ The flight clock starts at launch. Travel takes 90 seconds within a system or 18
 
 Deploy outdoors on an infected planet and remain on the ground. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
 
-* 10 seconds - Up to 8, 16 or 24 Skitterlings depending on colony stage, plus four Riftclaws.
-* 50 seconds - Hive Warrior, three Spinecasters and up to 4, 8 or 12 Skitterlings. Kill the Warrior to remove its nearby speed and attack-rate boost. Break line of sight to evade spines.
-* 100 seconds - The Broodmother arrives. Mature hive worlds also send a Siege Behemoth. The Broodmother hatches up to ten Skitterlings every 12 seconds. Infestation hatches stop at 42 active Skitterlings.
+Each stage adds three waves. The warning shows the current wave and total. Times below count active deployment time. Surviving creatures can overlap with later waves.
+
+| Stage | Waves | Broodmother arrival |
+| --- | ---: | ---: |
+| Spores | 3 | 1 min 40 sec |
+| Nest | 6 | 4 min 10 sec |
+| Hive World | 9 | 6 min 40 sec |
+
+Each set starts 150 seconds after the previous set. The first set begins at deployment.
+
+* 10 seconds into the set, four Riftclaws arrive with up to 8, 16 or 24 Skitterlings depending on the stage.
+* At 50 seconds, a Hive Warrior arrives with three Spinecasters and up to 4, 8 or 12 Skitterlings.
+* At 100 seconds, the earlier sets send a Hive Warrior, four Riftclaws and up to 8 or 12 Skitterlings. The final set sends the Broodmother instead. Hive Worlds also send a Siege Behemoth.
+
+The Broodmother hatches up to ten Skitterlings every 12 seconds. Infestation hatches stop at 42 active Skitterlings. If a saved fight already reached the Broodmother, she remains the final objective.
 
 Broodmothers have 35% armour and deal 20 base melee damage. Their starting health depends on the planet when they spawn. Spores give 650 HP, a Nest gives 900 HP and a Hive World gives 1,200 HP. Away from an infestation they have 650 HP. Army brood carriers share these stats and hatch up to ten Skitterlings every 12 seconds with a target, subject to the army cap.
 

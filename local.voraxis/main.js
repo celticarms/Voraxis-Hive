@@ -58,6 +58,24 @@ const waves = [
   [145,'Siege Behemoth and Broodmother',[['vxSiege',1],['vxMother',1]]]
 ]
 
+// Each stage adds a set of three attacks. The first two use the
+// original packs. Only the very last attack brings the Broodmother.
+// Earlier sets finish with a mixed pack so a kill on wave three cannot
+// skip the rest of a Hive World battle. Times count from deployment.
+const assault=[100,'Warrior and Riftclaws',[['vxGuard',1],['vxClaw',4],['vxSkitter',12]]]
+const schedules=[waves]
+for(let stage=1;stage<=3;stage++){
+  const plan=[]
+  for(let set=0;set<stage;set++){
+    const offset=set*150
+    const last=set===stage-1
+    plan.push([offset+10,...waves[0].slice(1)],
+              [offset+50,...waves[1].slice(1)],
+              [offset+100,...(last?waves[2]:assault).slice(1)])
+  }
+  schedules.push(plan)
+}
+
 // The ground lies in the x and z directions. Height is y. Math.hypot gives
 // the straight-line distance along the ground, ignoring hills.
 const distance=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z)
@@ -298,11 +316,10 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       for(const a of w.W.list)if(Object.hasOwn(types,a.sp)){
         a.faction=hiveKey
         if(a.sp==='vxMother' && a.alive && !a.leaving){
-          mother=true
-
           // Wildlife saves the role string. Recover the colony number from it so
           // a restored Broodmother can still trigger the purge in section 13.
           if(colony && a.role==='vx'+colony.serial){
+            mother=true
             a.vxSerial=colony.serial
             // Wildlife restores current health, but rebuilds the maximum
             // from the species table. Restore only the bar's denominator.
@@ -319,20 +336,24 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       fight(g,w,dt,eligible && (!strategic||colony))
       if(strategic&&!colony)return
 
-      // If the objective creature disappears before a kill is recorded, retry
-      // the boss wave after 15 seconds. Skip the Behemoth on that retry.
-      if(colony && state.wave===3&&!mother){
-        state.wave=2
+      // A save can have a living boss from the old three-wave version,
+      // or the colony can mature while the squad is away. Once the boss
+      // has arrived, finish that fight instead of spawning another queen.
+      // Until then the colony's current stage determines the wave count.
+      const plan=colony?schedules[colony.stage]:waves
+      if(colony&&!state.finalWave&&(mother||state.motherMax||state.replace))
+        state.finalWave=state.wave+(state.replace&&!mother?1:0)
+      const total=state.finalWave||plan.length
+      if(colony&&state.wave===total&&!mother){
+        // A missing objective would make the planet impossible to purge.
+        // Retry just the queen after 15 seconds, without a second Behemoth.
+        state.wave=total-1
         state.retry=state.elapsed+15
         state.replace=true
       }
-      const wave=waves[state.wave]
-      if(!eligible||!wave)return
-
-      // The clock keeps running across waves. To add ten seconds to each
-      // gap, move wave two ten seconds later and wave three twenty seconds
-      // later. The first rush still starts ten seconds after deployment.
-      const due=colony?[10,50,100][state.wave]:wave[0]
+      if(!eligible||state.wave>=total)return
+      const wave=state.replace?waves[2]:plan[state.wave]
+      const due=state.replace?state.retry:wave[0]
       if((state.elapsed+=dt)<Math.max(due,state.retry))return
       const nav=g.nav,p=squad[0].pos
       state.retry=state.elapsed+5
@@ -369,8 +390,10 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         // If all placements failed, leave the wave number alone and try later.
         if(!count)continue
         state.wave++
+        if(colony&&state.wave===total)state.finalWave=total
         g.invalidateTargets?.()
-        const message=colony?(state.wave===3?'Kill the Broodmother to purge this planet':levels[colony.stage]+' • '+wave[1]):wave[1]
+        const warning=state.wave===total?'Kill the Broodmother to purge this planet':wave[1]
+        const message=colony?levels[colony.stage]+' • Wave '+state.wave+'/'+total+' • '+warning:wave[1]
         g.alert?.('Voraxis Hive • '+message,'warn',5)
         break
       }
