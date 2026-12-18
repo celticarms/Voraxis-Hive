@@ -372,6 +372,12 @@ class Brood {
     const glow=[0x351953,0x8039ac,0xb19470,0x842142,0xff740c]
     this.colors=[0x321d49,0x8747ae,0xffe0ad,0xb72d52,0xff922b].map((color,i)=>
       new T.t({color,flatShading:true,emissive:glow[i]}))
+    // A sprite faces the camera even when its parent turns. All members
+    // of this species can share two materials. Only the width of the red
+    // strip changes per creature, so one wound cannot drain a whole pack.
+    this.meters=[0x180e1e,0xff5349].map(color=>new T.aP({
+      color,depthWrite:false,depthTest:false,fog:false,toneMapped:false
+    }))
   }
   alloc() {
 
@@ -476,7 +482,23 @@ class Brood {
       piece(link,i===5?2:i%2,0,0,-.13,.2-i*.026,.17-i*.02,.255)
     }
     const dart=id==='vxSpine'?piece(root,4,0,0,0,.07,1.5,.07,0,0,true):null
-    const slot={root,body,head,legs,arms,tail,dart}
+    // Attach both strips to the root so hiding a creature in fog also
+    // hides its health. Keep the smallest bars readable when zoomed out.
+    // The root already scales everything by size, so divide it out once.
+    const width=(1.06+.95*size)/size
+    const [track,fill]=this.meters.map((material,i)=>{
+      const strip=new T.aO(material)
+      strip.visible=false
+      strip.renderOrder=900+i
+      strip.raycast=()=>{}
+      strip.position.y=2.45
+      const height=i ? .15 : .26
+      strip.scale.set(width+(i?0:.12/size),height/size,1)
+      strip.center.y=.5-.85*size/height
+      root.add(strip)
+      return strip
+    })
+    const slot={root,body,head,legs,arms,tail,dart,track,fill,width}
     this.slots.add(slot)
     this.scene.add(root)
     return slot
@@ -485,9 +507,19 @@ class Brood {
   // 8. Turning game movement into animation
   // The game tells us whether this animal is visible through the fog.
   // Hide the whole model before skipping any animation work.
-  put({root,body,head,legs,arms,tail,dart},a,visible,attached=false){
+  put({root,body,head,legs,arms,tail,dart,track,fill,width},a,visible,attached=false){
     root.visible=visible
     if(!visible)return
+    // Wildlife stores maximum health in the species definition. Army
+    // creatures copy the living unit's current and maximum HP below.
+    // Sprite centres use fractions of their own width. Dividing by the
+    // fraction remaining keeps the left edge anchored as health falls.
+    const fraction=Math.min(1,a.hp/(a.maxHp??a.def.hp))
+    track.visible=fill.visible=!!a.alive&&fraction>0
+    if(fill.visible){
+      fill.scale.x=width*fraction
+      fill.center.x=.5/fraction
+    }
 
     // One full step runs from phase 0 to 1. Multiplying by two times pi
     // turns that into a full sine wave. The attack uses half a wave so
@@ -535,7 +567,7 @@ class Brood {
   release(slot){slot.root.removeFromParent();this.slots.delete(slot)}
   dispose(){
     for(const slot of this.slots)this.release(slot)
-    for(const res of [this.shell,this.spike,...this.colors])res.dispose()
+    for(const res of [this.shell,this.spike,...this.colors,...this.meters])res.dispose()
   }
 }
 
@@ -1099,6 +1131,8 @@ export function installArmy(api,core,T){
     u.mesh.rotation.y=u.yaw
     u.ring.position.set(u.pos.x,u.gy+.08,u.pos.z)
     u.ring.visible=!!u.selected
+    a.hp=u.hp
+    a.maxHp=u.maxHp
     a.rig.put(a.slot,a,true,true)
   }
 
@@ -1108,7 +1142,10 @@ export function installArmy(api,core,T){
   Unit.prototype.update=function(dt,g){
     let a=animals.get(this)
     if(!a&&this.side==='hostile'&&belongs(this)&&this.alive)a=convert(this,g)
-    if(!a||!this.alive)return original.call(this,dt,g)
+    if(!a||!this.alive){
+      if(a?.slot)a.slot.track.visible=a.slot.fill.visible=false
+      return original.call(this,dt,g)
+    }
     // The game can roll a human name after setup has already finished.
     // Restore the species on the first tick and after a save is loaded.
     // The voice system recognises the stalker archetype as a creature.

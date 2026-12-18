@@ -1,4 +1,6 @@
-# Voraxis Hive 0.4.4
+# Voraxis Hive 0.4.5
+
+All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
 Spinecasters deal 6 base damage. Quills against the squad use torso damage with no headshot bonus. They retain base rifle range and use the squad's 44 metre sight radius scaled by visibility. At 65% visibility they must close to 28.6 metres and appear in squad vision before firing. All six species have brighter shells for night battles and remain hidden in fog.
 
