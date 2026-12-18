@@ -1,5 +1,5 @@
-# Voraxis Hive 0.6.0
+# Voraxis Hive 0.6.1
 
-Requires three, six or twelve outpost clears and rebuilds one cleared site every 120 campaign minutes.
+Scales garrisons from 11 to 22 to 33 guards and preserves losses between visits.
 
-[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.6.0/Voraxis-Hive-0.6.0.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
+[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.6.1/Voraxis-Hive-0.6.1.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)

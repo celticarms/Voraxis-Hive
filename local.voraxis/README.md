@@ -1,4 +1,4 @@
-# Voraxis Hive 0.6.0
+# Voraxis Hive 0.6.1
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -53,7 +53,15 @@ The flight clock starts at launch. Travel takes 90 seconds within a system or 18
 
 ## Unlocking the Broodmother
 
-Open the infected planet's **Site List** and land at a numbered **Voraxis Outpost**. Destroy its Hive Spire and all 11 guards (one Warrior, two Riftclaws and eight Skitterlings). Each site counts once until it regrows. The same garrison remembers its losses across visits. Player settlements and other factions' camps never count.
+Open the infected planet's **Site List** and land at a numbered **Voraxis Outpost**. Destroy its Hive Spire and all guards. Each site counts once until it regrows. Player settlements and other factions' camps never count.
+
+| Stage | Skitterlings | Riftclaws | Warriors | Spinecasters | Siege Behemoths | Total guards |
+|---|---:|---:|---:|---:|---:|---:|
+| Spores | 8 | 2 | 1 | 0 | 0 | 11 |
+| Nest | 14 | 4 | 2 | 2 | 0 | 22 |
+| Hive World | 20 | 6 | 3 | 3 | 1 | 33 |
+
+An active outpost keeps its losses across visits and gains eleven reinforcements each time the infestation advances. A rebuilt outpost gets the full garrison for the current stage.
 
 **Ctrl+Shift+H** shows the cleared count and the next rebuild. Each planet starts its own 120-minute campaign countdown on the first clear. When it expires, the oldest cleared outpost regrows. The next rebuild takes another 120 minutes. Clearing other sites preserves the current countdown. For example, if you clear two sites 30 minutes apart, the first returns at minute 120 and the second at minute 240.
 

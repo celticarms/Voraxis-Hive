@@ -325,7 +325,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
     if(!state.center)return
     const {x,z}=state.center
     let spawned=false
-    garrison.forEach((sp,i)=>{
+    garrisons[colony.stage].forEach((sp,i)=>{
       const role=prefix+i
       if(lost.includes(i)||living.has(role))return
       for(const a of w.W.spawnAround(sp,x,z,1,{role,spread:i?12:0})){
@@ -739,7 +739,17 @@ const unlocked=a=>(a.cleared?.length||0)>=required(a)
 const postLabel=n=>'Voraxis Outpost '+String(n).padStart(2,'0')
 const bossRole=a=>'vx'+a.serial+'-boss-'+(a.gate||0)
 const postRole=(a,n)=>'vxPost-'+a.serial+'-'+n+'-'+(a.rebuilds?.[n]||0)+'-'
-const garrison=['vxCore','vxGuard','vxClaw','vxClaw',...Array(8).fill('vxSkitter')]
+// Each stage adds eleven guards. The spire stays in slot zero and every
+// existing guard keeps its slot. For example, if the squad kills Skitterling
+// number 4 and leaves, its slot is still empty when the planet becomes a
+// Nest. Inserting new guards at the front would give that loss to a different
+// creature. Keeping the original twelve slots also protects older saves.
+// Spawning and kill counting both read this table so they agree on the
+// final target even when the infestation grows during a fight.
+const spores=['vxCore','vxGuard','vxClaw','vxClaw',...Array(8).fill('vxSkitter')]
+const nest=[...spores,'vxGuard','vxClaw','vxClaw','vxSpine','vxSpine',...Array(6).fill('vxSkitter')]
+const hiveWorld=[...nest,'vxGuard','vxClaw','vxClaw','vxSpine','vxSiege',...Array(6).fill('vxSkitter')]
+const garrisons={1:spores,2:nest,3:hiveWorld}
 const ledger=c=>c?.factions?.[hiveKey]?.brood
 
 // 10. Joining the war and starting the first outbreak
@@ -1132,6 +1142,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       if(!Number.isInteger(n)||n<1||a.cleared.includes(n)||n>required(a))return
       const prefix=postRole(a,n)
       const slot=Number(animal.role.slice(prefix.length))
+      const garrison=garrisons[a.stage]
       if(animal.role!==prefix+slot||garrison[slot]!==animal.sp)return
       const lost=a.losses[n]??=[]
       if(lost.includes(slot))return
