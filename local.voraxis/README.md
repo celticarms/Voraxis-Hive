@@ -1,4 +1,4 @@
-# Voraxis Hive 0.5.0
+# Voraxis Hive 0.5.1
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -6,7 +6,7 @@ Spinecasters deal 6 base damage. Quills against the squad use torso damage with 
 
 **Spore Arks** carry the Hive between planets and raid ships over mature Hive worlds. Each living ship has 850 hull, three guns, a violet carapace, paired tusks and pulsing amber spore sacs.
 
-Press **Ctrl+Shift+H** to see the destination and countdown. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. A mature Hive can send another Ark on a later cycle.
+Press **Ctrl+Shift+H** to see the destination and countdown. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. An interception costs the Hive that delivery. Its next launch still has to wait for production.
 
 Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
 
@@ -35,11 +35,21 @@ The mix depends on the encounter. Only the infestation objective's Broodmother c
 
 ## Find and fight the Hive
 
-The first Ark approaches from deep space for 120 campaign seconds. Stopping it prevents the founding outbreak. Existing saves keep their colonies. Flights resume with their remaining travel time after loading. The war log records incoming Arks and outbreaks.
+The first Ark approaches from deep space for 120 campaign seconds. Stopping it prevents the founding outbreak. Existing saves keep their colonies. On the first load of an older save, each colony starts with the full time for its current stage. Subsequent saves preserve time remaining. Flights resume with their remaining travel time after loading. The war log records incoming Arks and outbreaks.
 
 Voraxis refuses truces and ceasefires. Relations with other powers show hostile while either side lacks both systems and armies, then war once both have forces. Existing Hive agreements are cleared when the campaign loads. Old news stays in the log.
 
-Every five minutes of campaign time, spores become a nest and nests become hive worlds. The Hive can then launch one Ark per cycle. Travel takes 90 seconds within a system or 180 seconds across one lane. Spores only land after arrival. Losing the source colony or travel lane cancels the delivery. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
+Each planet follows its own clock from the moment spores land. Press **Ctrl+Shift+H** to see time remaining in campaign minutes.
+
+| Stage | Duration |
+| --- | --- |
+| Spores | 60 minutes |
+| Nest | 120 more minutes |
+| Hive world | Until the Broodmother is killed |
+
+The first Hive world starts a shared 240-minute production timer. The first expansion Ark can launch seven campaign hours after the founding spores land. Each launch starts another four hours of production for the whole faction. If no route is available, the Hive holds one ready Ark and checks again every five minutes. Ordinary orbital patrols do not spread spores.
+
+The flight clock starts at launch. Travel takes 90 seconds within a system or 180 seconds across one lane. Spores only land after arrival. Losing the source colony or travel lane cancels the delivery. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
 
 Deploy outdoors on an infected planet and remain on the ground. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
 
@@ -47,7 +57,7 @@ Deploy outdoors on an infected planet and remain on the ground. Squad deployment
 * 50 seconds - Hive Warrior, three Spinecasters and up to 4, 8 or 12 Skitterlings. Kill the Warrior to remove its nearby speed and attack-rate boost. Break line of sight to evade spines.
 * 100 seconds - The Broodmother arrives. Mature hive worlds also send a Siege Behemoth. The Broodmother hatches up to six Skitterlings every 16 seconds after the first 12 seconds. Infestation hatches stop at 42 active Skitterlings.
 
-Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four campaign cycles. Rival conquests are respected. Clearing the final infestation stops all future spread in that campaign.
+Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four five-minute maintenance cycles. A rival can take a mature world and stop its launches, but the infestation remains until purged. Clearing the final infestation stops all future spread in that campaign.
 
 Standalone noncampaign encounters retain the original 20, 75 and 145 second wave schedule.
 
@@ -58,6 +68,7 @@ Standalone noncampaign encounters retain the original 20, 75 and 145 second wave
 Open `main.js` in a text editor. The numbered comments explain how the mod works. Keep a copy of the original file, try one change at a time and restart Dropnauts after each edit.
 
 - **Follow a flight.** Section 12 saves the origin, destination and time remaining. Follow the battle ID through the encounter ending to see why a patrol cannot deliver spores. Section 17 builds the living hull from mirrored shapes.
+- **Tune the campaign.** Look for sporesTime, nestTime and arkTime in main.js. Each uses campaign minutes. Section 12a explains why a new colony gets a full stage even if its Ark arrives during fast-forward.
 - **Tune a wave.** In section 1, change the first Skitterling count from 24 to 12. Section 5 scales that count for each campaign stage. On a fresh spore world, expect up to four instead of eight.
 - **Change the model.** In section 6, change the last palette color from `0xff922b` to `0x33ffcc`. Look for color slot 4 in section 7 to predict which parts change. The separate emissive color adds a warm glow.
 - **Trace a victory.** Start at `seed` in section 10. Search for `serial`, then `vxSerial`, then `faunaKilled`. The same number connects a new outbreak to the Broodmother that can end it. Follow `purge` back to section 11 to see how the previous owner gets the planet back.

@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.5.0",
-  "description": "Voraxis Spore Arks raid in orbit and carry the Hive to new worlds. Ctrl+Shift+H tracks arrivals. Intercept an Ark to stop its delivery or hunt the Broodmother to purge a nest.",
+  "version": "0.5.1",
+  "description": "Spores last 60 campaign minutes and nests last 120. Hive worlds persist until purged. The Hive takes 240 minutes to grow one Spore Ark. Ctrl+Shift+H shows timers and destinations.",
   "script": "main.js"
 }

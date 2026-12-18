@@ -589,9 +589,12 @@ const faction={
   info:'A predatory swarm. Destroy the Broodmother on an infected world to break its colony.'
 }
 
-// One campaign cycle lasts 300 seconds. For a quick test in a separate
-// save, try 30. That also shortens the time a purged planet stays safe.
-const interval=300
+// Dropnauts sends campaign seconds, including changes in game speed.
+// Keep the tuning values in minutes so 120 means two hours in the nest
+// itself. The five-minute maintenance check only handles territory,
+// protection and retries when a finished Ark has no destination.
+const minute=60, interval=300
+const sporesTime=60*minute, nestTime=120*minute, arkTime=240*minute
 const arkClass='local.voraxis:sporeArk'
 const levels=['','Spores','Nest','Hive world']
 const safeWorld=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
@@ -635,7 +638,7 @@ export function campaignLayer(api,core,T,space=()=>null){
 
     // Every new outbreak gets a unique number, even on a previously purged
     // planet. Section 13 checks it before accepting a Broodmother kill.
-    h.worlds[p.id]={stage:1,serial:++h.serial}
+    h.worlds[p.id]={stage:1,left:sporesTime,serial:++h.serial}
     note(c,s,p,'Spores detected on '+p.name+' in '+s.name+'. Kill the Broodmother outdoors. Ctrl+Shift+H opens the hive tracker.')
   }
   // 10a. Why the Hive never negotiates a truce
@@ -706,7 +709,18 @@ export function campaignLayer(api,core,T,space=()=>null){
 
     // An empty list of worlds can mean the player won. Only create the first
     // flight when the campaign has never had a Hive record.
-    if(row.brood){track(c);return}
+    if(row.brood){
+      // Older saves only recorded the stage. Give each existing colony
+      // its full current stage once. A saved countdown always wins, even
+      // when it is zero because the Ark is waiting for a valid route.
+      const h=row.brood
+      for(const a of Object.values(h.worlds)){
+        if(a.stage===3)h.arkWait??=arkTime
+        else a.left??=a.stage===1?sporesTime:nestTime
+      }
+      track(c)
+      return
+    }
     row.brood={worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
 
     // Lower scores win. Favor unclaimed worlds and avoid isolated systems
@@ -766,6 +780,7 @@ export function campaignLayer(api,core,T,space=()=>null){
     const h=ledger(c), a=h.worlds[p.id]
     if(!a)return
     delete h.worlds[p.id]
+    if(!Object.values(h.worlds).some(x=>x.stage===3))delete h.arkWait
     if(h.ark?.from===p.id)delete h.ark
 
     // Store the turn when immunity expires. For a purge on turn 6, turn 10
@@ -845,12 +860,12 @@ export function campaignLayer(api,core,T,space=()=>null){
     resolve(c,false)
   }
 
-  // 12a. Advancing the infestation by one campaign cycle
-  // Collect mature systems in a Set so each appears once. The pool holds
-  // eligible planets that had no infection at the start of this cycle.
+  // 12a. Planet clocks start on arrival, even halfway between two
+  // maintenance checks. Only the first mature world starts production.
+  // The entire faction shares that timer so ten worlds still launch at
+  // most one spreading Ark every four hours.
   function advance(c){
     const h=ledger(c)
-    h.turn++
     const sources=new Set(),bases=[],pool=[]
     for(const s of c.systems){
       for(const p of s.planets){
@@ -860,24 +875,31 @@ export function campaignLayer(api,core,T,space=()=>null){
           continue
         }
 
-        // A rival can take a planet through the normal war simulation. If it
-        // does, clear the outbreak and respect the new owner's claim.
-        if(safeWorld(p)||a.stage===3&&war.worldHolder(p)!==hiveKey){
+        // Losing territory stops launches from that planet. A new flag
+        // cannot kill an established Broodmother. Protect player sites
+        // from new occupations and never reclaim a rival's world here.
+        if(a.stage!==3&&safeWorld(p)){
           purge(c,s,p)
           continue
         }
-        if(a.stage===1){
+        if(a.stage===1&&a.left<=0){
           a.stage=2
+          a.left=nestTime
           note(c,s,p,'A nest has formed on '+p.name+' in '+s.name+'.')
-        }else if(a.stage===2){
+        }else if(a.stage===2&&a.left<=0){
           a.stage=3
+          delete a.left
+          h.arkWait??=arkTime
           occupy(c,s,p,a)
         }
-        if(a.stage===3){sources.add(s.id);bases.push({s,p})}
+        if(a.stage===3&&!safeWorld(p)&&war.worldHolder(p)===hiveKey){
+          sources.add(s.id)
+          bases.push({s,p})
+        }
       }
       if(sources.has(s.id)||h.claims[s.id])control(c,s)
     }
-    if(!sources.size||h.ark)return
+    if(!sources.size||h.ark||h.arkWait!==0)return
 
     // Read both directions of every travel lane. Only the original sources
     // can send spores. On a route A to B to C, an outbreak at A can reach
@@ -896,6 +918,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       const origin=bases.find(b=>b.s===s)||bases.find(b=>
         c.lanes.some(pair=>pair.includes(b.s.id)&&pair.includes(s.id)))
       launch(c,origin,s,p)
+      h.arkWait=arkTime
     }
   }
 
@@ -938,15 +961,30 @@ export function campaignLayer(api,core,T,space=()=>null){
       // Stop at each boundary in order. A ship launched ten seconds before
       // the end of a fast-forward gets only those ten seconds of travel.
       while(dt>0){
-        const ark=h.ark
-        const step=Math.min(dt,interval-h.clock,ark?.left>0?ark.left:Infinity)
+        const ark=h.ark,colonies=Object.values(h.worlds)
+        let step=Math.min(dt,interval-h.clock,ark?.left>0?ark.left:Infinity,
+          h.arkWait>0?h.arkWait:Infinity)
+        for(const a of colonies)if(a.left>0)step=Math.min(step,a.left)
+
+        // Charge time only to things that already existed at the start
+        // of this step. A newly landed colony gets all sixty minutes.
+        let due=false
+        for(const a of colonies)if(a.stage!==3){
+          a.left-=step
+          if(a.left<=0)due=true
+        }
+        if(h.arkWait>0){
+          h.arkWait-=step
+          if(!h.arkWait)due=true
+        }
+        dt-=step
+        h.clock+=step
+        if(h.clock>=interval){h.clock-=interval;h.turn++;due=true}
         if(ark){
           ark.left=Math.max(0,ark.left-step)
           if(!ark.left)arrive(c,ark)
         }
-        dt-=step
-        h.clock+=step
-        if(h.clock>=interval){h.clock-=interval;advance(c)}
+        if(due)advance(c)
       }
       track(c)
     }
@@ -965,7 +1003,7 @@ function tracker(){
     const rows=[]
     for(const s of current.systems)for(const p of s.planets){
       const a=h.worlds[p.id]
-      if(a)rows.push({name:s.name+' / '+p.name,stage:a.stage})
+      if(a)rows.push({name:s.name+' / '+p.name,stage:a.stage,left:a.left})
     }
 
     // Show mature colonies first. Sort matching stages by system and planet
@@ -992,8 +1030,14 @@ function tracker(){
       add('Spore Ark • '+(name(a.from)||'Deep space')+' → '+s?.name+' / '+name(a.to)+' • '+status,'#ffbf78')
       add('Meet the Ark in orbit to stop its spores.','#e1adff')
     }
-    add(rows.length?'Next cycle in '+(interval-second)+'s • Kill the Broodmother on an outdoor mission to purge a world.':'No active infestation.','#c6c0d5')
-    for(const r of rows)add(levels[r.stage]+'   ·   '+r.name,['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
+    const minutes=t=>Math.ceil(t/minute)+' min'
+    const production=h.arkWait==null?'':h.arkWait>0?
+      'Next Ark ready in '+minutes(h.arkWait)+' • ':'Ark ready, awaiting a route • '
+    add(rows.length?production+'Kill the Broodmother outdoors to purge a world.':'No active infestation.','#c6c0d5')
+    for(const r of rows){
+      const status=r.stage===3?'Until purged':minutes(r.left)+' to '+levels[r.stage+1]
+      add(levels[r.stage]+'   ·   '+r.name+'   ·   '+status,['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
+    }
   }
   window.addEventListener('keydown',e=>{
     if(e.repeat||!e.ctrlKey||!e.shiftKey||e.code!=='KeyH'||!ledger(current))return
