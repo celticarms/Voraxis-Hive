@@ -1,4 +1,8 @@
-# Voraxis Hive 0.6.1
+# Voraxis Hive 0.7.0
+
+## Voraxis infection
+
+Any Hive attack that costs a soldier HP infects them. Repeated hits do not stack. Check **Ctrl+Shift+H** for infected soldiers and remaining treatment time. Extract them, including anyone still able to walk. Treatment takes at least three campaign minutes after evacuation (about 45 seconds at 4×). Other injuries or waiting for a bed can delay release. Check the reserve roster after treatment. Infection causes no extra combat damage.
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 

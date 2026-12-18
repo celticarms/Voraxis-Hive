@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Clear 3, 6 or 12 Voraxis outposts to unlock the Broodmother waves. One outpost regrows per planet every 120 campaign minutes. Ctrl+Shift+H tracks progress and incoming Spore Arks.",
   "script": "main.js"
 }

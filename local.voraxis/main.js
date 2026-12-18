@@ -169,7 +169,23 @@ function guardQuills(unit){
       source.lastShot=game.time
       args[3]={...options,zone:'torso'}
     }
-    return damage.apply(this,args)
+    // Armour can absorb a hit completely. Compare health after the game
+    // resolves damage so a blocked quill never sends a soldier to the ward.
+    // Wildlife carries a species key. Converted army units carry a faction.
+    const before=this.hp
+    const result=damage.apply(this,args)
+    if(this.hp<before&&!this.dead&&this.id!=null&&game?.squad?.includes(this)&&
+       (Object.hasOwn(types,source?.sp)||source?.faction===hiveKey)){
+      const h=ledger(game.campaign)
+      if(h){
+        const cases=h.infections??={}
+        if(!cases[this.id]){
+          cases[this.id]={name:this.name}
+          game.alert?.(this.name+' • Voraxis infection. Extract for treatment.','warn',5)
+        }
+      }
+    }
+    return result
   }
   guarded.add(unit)
 }
@@ -723,6 +739,41 @@ const faction={
 // itself. The five-minute maintenance check only handles territory,
 // protection and retries when a finished Ark has no destination.
 const minute=60, interval=300
+// Keep one record per soldier in the campaign save. A swarm can bite a
+// soldier many times in a second. Adding time for every bite would make
+// recovery depend on how many Skitterlings surrounded the landing pad.
+const treatment=3*minute
+function treatInfections(h,c,g){
+  if(!h.infections||!g?.squad||!g.medbay)return
+  for(const u of g.squad){
+    const patient=h.infections[u.id]
+    if(!patient)continue
+    if(u.dead){delete h.infections[u.id];continue}
+    const admitted=g.medbay.includes(u)
+    if(patient.until==null){
+      // Walking wounded board before lift-off. Casualties have a separate
+      // shuttle flag. Neither should spend treatment time waiting at the pad.
+      if(u.kestrelAt!=null||(!admitted&&(!u.extracted||u.away||u.inbound||
+          g.ship?.state==='landed'||g.ship?.state==='ascend')))continue
+      patient.until=c.time+treatment
+      if(!admitted){
+        u.boarded=true
+        g.medbay.push(u)
+      }
+      g.alert?.(u.name+' • Treating Voraxis infection in medbay.','info',4)
+    }
+    // The ward shortens stabilised wounds on admission. Reapply only the
+    // remaining minimum so this never restarts the clock or shortens a
+    // longer injury. Campaign time survives saves while game time can reset.
+    const left=patient.until-c.time
+    if(left<=0){
+      delete h.infections[u.id]
+      g.alert?.(u.name+' • Voraxis infection cleared.','info',4)
+    }else if(g.medbay.includes(u)){
+      u.recoverAt=Math.max(u.recoverAt??0,g.time+left)
+    }
+  }
+}
 const sporesTime=60*minute, nestTime=120*minute, arkTime=240*minute
 const arkClass='local.voraxis:sporeArk'
 const levels=['','Spores','Nest','Hive world']
@@ -1187,11 +1238,12 @@ export function campaignLayer(api,core,T,space=()=>null){
       options.landers=0
     },
     campaignInit:init,campaignLoaded:init,
-    campaignUpdate(c,dt){
+    campaignUpdate(c,dt,g){
       lostSystem.delete(c)
       if(!ledger(c))init(c)
       const h=ledger(c)
       if(!h||!(dt>0))return
+      treatInfections(h,c,g)
       guardDiplomacy(c)
 
       // Stop at each boundary in order. A ship launched ten seconds before
@@ -1318,6 +1370,10 @@ function tracker(){
       const status=a.battle!=null?'Orbital battle':a.left>0?'Arrival in '+Math.ceil(a.left)+'s':'In orbit'
       add('Spore Ark • '+(name(a.from)||'Deep space')+' → '+s?.name+' / '+name(a.to)+' • '+status,'#ffbf78')
       add('Meet the Ark in orbit to stop its spores.','#e1adff')
+    }
+    for(const patient of Object.values(h.infections||{})){
+      const status=patient.until==null?'Extract for treatment':Math.max(0,Math.ceil(patient.until-current.time))+'s remaining'
+      add('Infection • '+patient.name+' • '+status,'#ffbf78')
     }
     const minutes=t=>Math.ceil(t/minute)+' min'
     const production=h.arkWait==null?'':h.arkWait>0?
