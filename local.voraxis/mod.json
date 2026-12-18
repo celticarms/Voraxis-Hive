@@ -1,7 +1,7 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "0.4.7",
-  "description": "Voraxis attacks in swarms of fragile Skitterlings and Riftclaws backed by four larger species. Ctrl+Shift+H tracks outbreaks. Kill the nest's Broodmother to purge a world.",
+  "version": "0.5.0",
+  "description": "Voraxis Spore Arks raid in orbit and carry the Hive to new worlds. Ctrl+Shift+H tracks arrivals. Intercept an Ark to stop its delivery or hunt the Broodmother to purge a nest.",
   "script": "main.js"
 }

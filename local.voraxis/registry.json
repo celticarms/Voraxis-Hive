@@ -1,0 +1,9 @@
+[
+  {
+    "id": "local.voraxis:sporeArk",
+    "name": "Voraxis Spore Ark",
+    "source": "synthetic",
+    "bbox": [104, 28, 58],
+    "placeholder": true
+  }
+]

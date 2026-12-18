@@ -1,16 +1,18 @@
-# Voraxis Hive 0.4.7
+# Voraxis Hive 0.5.0
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
 Spinecasters deal 6 base damage. Quills against the squad use torso damage with no headshot bonus. They retain base rifle range and use the rifle's targeting range scaled by visibility. At 65% visibility they must close to 20.8 metres and appear in squad vision before firing. All six species have brighter shells for night battles and remain hidden in fog.
 
-The Hive cannot start orbital raids until it has a ship of its own. Other factions can still raid, and ground invasions and infestation spread continue.
+**Spore Arks** carry the Hive between planets and raid ships over mature Hive worlds. Each living ship has 850 hull, three guns, a violet carapace, paired tusks and pulsing amber spore sacs.
+
+Press **Ctrl+Shift+H** to see the destination and countdown. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. A mature Hive can send another Ark on a later cycle.
 
 Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
-Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. The swarm update targets build BvNZvVKJ. Keep a separate pre-mod save. Loading a campaign with the mod enabled starts an outbreak and saving records faction and ownership changes. Removing the mod does not undo a campaign.
+Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. The Spore Ark update targets build BvNZvVKJ. Keep a separate pre-mod save. First activation launches a founding Ark and saving records faction and ownership changes. Removing the mod does not undo a campaign.
 
 ## Inspecting a creature
 
@@ -33,11 +35,11 @@ The mix depends on the encounter. Only the infestation objective's Broodmother c
 
 ## Find and fight the Hive
 
-Press Ctrl+Shift+H to toggle the infestation tracker. The campaign war log also reports outbreaks. Each campaign starts with one infected world. The Hive joins the war against the existing powers and expands through spores. Infestation waves use the same six species as faction battles.
+The first Ark approaches from deep space for 120 campaign seconds. Stopping it prevents the founding outbreak. Existing saves keep their colonies. Flights resume with their remaining travel time after loading. The war log records incoming Arks and outbreaks.
 
 Voraxis refuses truces and ceasefires. Relations with other powers show hostile while either side lacks both systems and armies, then war once both have forces. Existing Hive agreements are cleared when the campaign loads. Old news stays in the log.
 
-Every five minutes of campaign time, spores become a nest and nests become hive worlds. Once a hive world exists, up to one new planet becomes infected each cycle, in a mature colony's system or one travel lane away. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
+Every five minutes of campaign time, spores become a nest and nests become hive worlds. The Hive can then launch one Ark per cycle. Travel takes 90 seconds within a system or 180 seconds across one lane. Spores only land after arrival. Losing the source colony or travel lane cancels the delivery. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
 
 Deploy outdoors on an infected planet and remain on the ground. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
 
@@ -55,6 +57,7 @@ Standalone noncampaign encounters retain the original 20, 75 and 145 second wave
 
 Open `main.js` in a text editor. The numbered comments explain how the mod works. Keep a copy of the original file, try one change at a time and restart Dropnauts after each edit.
 
+- **Follow a flight.** Section 12 saves the origin, destination and time remaining. Follow the battle ID through the encounter ending to see why a patrol cannot deliver spores. Section 17 builds the living hull from mirrored shapes.
 - **Tune a wave.** In section 1, change the first Skitterling count from 24 to 12. Section 5 scales that count for each campaign stage. On a fresh spore world, expect up to four instead of eight.
 - **Change the model.** In section 6, change the last palette color from `0xff922b` to `0x33ffcc`. Look for color slot 4 in section 7 to predict which parts change. The separate emissive color adds a warm glow.
 - **Trace a victory.** Start at `seed` in section 10. Search for `serial`, then `vxSerial`, then `faunaKilled`. The same number connects a new outbreak to the Broodmother that can end it. Follow `purge` back to section 11 to see how the previous owner gets the planet back.

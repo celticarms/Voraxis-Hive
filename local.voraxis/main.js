@@ -12,6 +12,7 @@
 // Section 14 shows how the tracker reads a campaign without changing it.
 // Section 15 connects the same creatures to army battles and reinforcements.
 // Section 16 gives inspected Hive units their own portraits and field notes.
+// Section 17 grows the Spore Ark that carries new infestations into orbit.
 //
 // In combat, g means the game, w means the wildlife system and a means one animal.
 // T holds the Three.js tools. dt is the number of game seconds since the last update.
@@ -84,7 +85,7 @@ export default async function setup(api) {
   // in section 1 is the base rifle's 32 metres in live combat.
   const range=core.eT.rifle?.range
   if(Number.isFinite(range)&&range>0)types.vxSpine[6]=range
-  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core))
+  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')))
   installArmy(api,core,three)
   showGalaxyEntry()
 }
@@ -591,6 +592,7 @@ const faction={
 // One campaign cycle lasts 300 seconds. For a quick test in a separate
 // save, try 30. That also shortens the time a purged planet stays safe.
 const interval=300
+const arkClass='local.voraxis:sporeArk'
 const levels=['','Spores','Nest','Hive world']
 const safeWorld=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
   p.sites?.some(s=>s.status!=='lost'&&(s.mode==='outpost'||s.outpost||s.mode==='fob'&&['active','held'].includes(s.status)))
@@ -599,7 +601,17 @@ const ledger=c=>c?.factions?.[hiveKey]?.brood
 
 // 10. Joining the war and starting the first outbreak
 // Keep state on the native, namespaced faction record so saves stay independent.
-export function campaignLayer(api,core){
+export function campaignLayer(api,core,T,space=()=>null){
+  const ships=core.UW
+  const ready=!!(ships?.corvette&&T?.ag&&Object.isExtensible(ships))
+  // Range sets the furthest shot. The preferred distance tells the pilot
+  // where to settle. Closing to 540 lets shorter-range defenders shoot back
+  // even though the Ark can open fire from 850 on its way in.
+  if(ready)ships[arkClass]={
+    name:'Voraxis Spore Ark',prop:arkClass,bbox:[104,28,58],
+    hp:850,speed:58,turn:.46,ai:'standoff',pref:540,evasion:.06,
+    gun:{range:850,dmg:9,rof:.85,acc:.5,guns:3},salvage:65,bounty:90,rep:3
+  }
 
   // The game's short export names can change between releases. Find the
   // war module by the operations we need. Oa refreshes territorial data
@@ -693,7 +705,7 @@ export function campaignLayer(api,core){
     guardDiplomacy(c)
 
     // An empty list of worlds can mean the player won. Only create the first
-    // outbreak when the campaign has never had a Hive record.
+    // flight when the campaign has never had a Hive record.
     if(row.brood){track(c);return}
     row.brood={worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
 
@@ -708,7 +720,7 @@ export function campaignLayer(api,core){
     candidates.sort((a,b)=>a.rank-b.rank)
     if(candidates.length){
       const {s,p}=candidates[0]
-      seed(c,s,p)
+      launch(c,null,s,p)
     }
     track(c)
   }
@@ -754,6 +766,7 @@ export function campaignLayer(api,core){
     const h=ledger(c), a=h.worlds[p.id]
     if(!a)return
     delete h.worlds[p.id]
+    if(h.ark?.from===p.id)delete h.ark
 
     // Store the turn when immunity expires. For a purge on turn 6, turn 10
     // is the first time the planet can be selected for another outbreak.
@@ -776,13 +789,69 @@ export function campaignLayer(api,core){
     note(c,s,p,p.name+' purged. '+(Object.keys(h.worlds).length?'Spore resistance for four cycles.':'The last hive has fallen.'))
   }
 
-  // 12. Advancing the infestation by one campaign cycle
+  // 12. One Ark carries one outbreak. Save IDs and time, never meshes or
+  // planet objects. A save made halfway across a lane resumes that flight.
+  // The founding Ark approaches from deep space. Later flights require a
+  // living Hive world, even when their destination is in the same system.
+  function launch(c,origin,s,p){
+    const duration=!origin?120:origin.s===s?90:180
+    ledger(c).ark={from:origin?.p.id??null,to:p.id,system:s.id,left:duration,duration}
+    note(c,s,p,'Spore Ark inbound for '+p.name+' in '+duration+'s. Intercept in orbit to prevent infestation.')
+  }
+  function landing(c,ark){
+    const h=ledger(c),s=c.systems.find(x=>x.id===ark.system)
+    const p=s?.planets.find(x=>x.id===ark.to)
+    if(!p||h.worlds[p.id]||safeWorld(p)||!landable(p)||s.owner==='player'||h.immune[p.id]>h.turn)return
+    if(ark.from!=null){
+      const home=c.systems.find(x=>x.planets.some(y=>y.id===ark.from))
+      const source=home?.planets.find(y=>y.id===ark.from)
+      if(!source||h.worlds[ark.from]?.stage!==3||safeWorld(source)||war.worldHolder(source)!==hiveKey)return
+      if(home!==s&&!c.lanes?.some(pair=>pair.includes(home.id)&&pair.includes(s.id)))return
+    }
+    return {s,p}
+  }
+  function resolve(c,repelled){
+    const h=ledger(c),ark=h.ark,target=landing(c,ark)
+    delete h.ark
+    if(!target)return
+    const {s,p}=target
+    if(repelled)note(c,s,p,'Spore Ark repelled at '+p.name+'. No spores landed.')
+    else seed(c,s,p)
+  }
+  // A normal orbital patrol is independent of the flight. Match the
+  // actual battle ID so defeating a patrol elsewhere cannot cancel it.
+  api.on('encounterEnded',(c,battle)=>{
+    const ark=ledger(c)?.ark
+    if(!ark||ark.battle==null||ark.battle!==battle.id||battle.faction!==hiveKey)return
+    const carrier=battle.foes.find(f=>f.cls===arkClass)
+    resolve(c,!carrier?.alive||carrier.fled||['victory','escaped'].includes(battle.result))
+  })
+  function arrive(c,ark){
+    if(ark.battle!=null){
+      // Some saves omit transient battles. A missing fight cannot count
+      // as a win for the invader.
+      if(c.encounter?.id!==ark.battle)resolve(c,true)
+      return
+    }
+    if(!landing(c,ark)){delete ledger(c).ark;return}
+    const ship=c.ship
+    if(ship?.state==='orbit'&&!ship.landed&&ship.planet===ark.to&&ship.system===ark.system){
+      if(c.encounter||!ready)return
+      const encounter=space()?.start?.(c,hiveKey,{kind:'raid',title:'Intercept the Voraxis Spore Ark',
+        fleet:[[arkClass,1]],landers:0})
+      if(encounter?.faction===hiveKey)ark.battle=encounter.id
+      return
+    }
+    resolve(c,false)
+  }
+
+  // 12a. Advancing the infestation by one campaign cycle
   // Collect mature systems in a Set so each appears once. The pool holds
   // eligible planets that had no infection at the start of this cycle.
   function advance(c){
     const h=ledger(c)
     h.turn++
-    const sources=new Set(),pool=[]
+    const sources=new Set(),bases=[],pool=[]
     for(const s of c.systems){
       for(const p of s.planets){
         const a=h.worlds[p.id]
@@ -804,11 +873,11 @@ export function campaignLayer(api,core){
           a.stage=3
           occupy(c,s,p,a)
         }
-        if(a.stage===3)sources.add(s.id)
+        if(a.stage===3){sources.add(s.id);bases.push({s,p})}
       }
       if(sources.has(s.id)||h.claims[s.id])control(c,s)
     }
-    if(!sources.size)return
+    if(!sources.size||h.ark)return
 
     // Read both directions of every travel lane. Only the original sources
     // can send spores. On a route A to B to C, an outbreak at A can reach
@@ -822,9 +891,11 @@ export function campaignLayer(api,core){
     if(targets.length){
 
       // The remainder selects one valid index even as the list changes size.
-      // Calling seed only once limits the entire Hive to one new world per turn.
+      // Launching once limits the entire Hive to one new flight per turn.
       const {s,p}=targets[h.turn%targets.length]
-      seed(c,s,p)
+      const origin=bases.find(b=>b.s===s)||bases.find(b=>
+        c.lanes.some(pair=>pair.includes(b.s.id)&&pair.includes(s.id)))
+      launch(c,origin,s,p)
     }
   }
 
@@ -842,12 +913,19 @@ export function campaignLayer(api,core){
     }
   })
   return {
-    // Space asks every system before launching an encounter. Its first
-    // check has no faction yet. Wait for the second check so a Hive world
-    // can still host another faction's raid. Remove this veto when the
-    // Hive has a ship of its own to fly instead of the generic fleet.
+    shipView(){return ready?arkView(T):null},
+    // The game reads fleet after checking encounter permissions. Supply
+    // one living ship and suppress the default human landing craft.
     canEncounter(c,enemy,options){
-      if(enemy===hiveKey&&options?.kind==='raid')return false
+      if(enemy!==hiveKey||!options)return
+      if(!ready)return false
+      if(options.kind==='raid'){
+        const h=ledger(c),id=c.ship?.planet
+        const incoming=h?.ark
+        if(!(incoming&&incoming.to===id&&incoming.left<=0)&&h?.worlds[id]?.stage!==3)return false
+      }
+      options.fleet=[[arkClass,1]]
+      options.landers=0
     },
     campaignInit:init,campaignLoaded:init,
     campaignUpdate(c,dt){
@@ -857,10 +935,19 @@ export function campaignLayer(api,core){
       if(!h||!(dt>0))return
       guardDiplomacy(c)
 
-      // Keep leftover seconds. If 310 seconds pass in one update, a 300-second
-      // cycle finishes and the next one already has ten seconds on its clock.
-      h.clock+=dt
-      while(h.clock>=interval){h.clock-=interval;advance(c)}
+      // Stop at each boundary in order. A ship launched ten seconds before
+      // the end of a fast-forward gets only those ten seconds of travel.
+      while(dt>0){
+        const ark=h.ark
+        const step=Math.min(dt,interval-h.clock,ark?.left>0?ark.left:Infinity)
+        if(ark){
+          ark.left=Math.max(0,ark.left-step)
+          if(!ark.left)arrive(c,ark)
+        }
+        dt-=step
+        h.clock+=step
+        if(h.clock>=interval){h.clock-=interval;advance(c)}
+      }
       track(c)
     }
   }
@@ -897,6 +984,13 @@ function tracker(){
       line.textContent=text
       line.style.cssText='padding:7px 0;border-bottom:1px solid #483657;color:'+color
       box.append(line)
+    }
+    if(h.ark){
+      const a=h.ark,s=current.systems.find(x=>x.id===a.system)
+      const name=id=>current.systems.flatMap(x=>x.planets).find(p=>p.id===id)?.name
+      const status=a.battle!=null?'Orbital battle':a.left>0?'Arrival in '+Math.ceil(a.left)+'s':'In orbit'
+      add('Spore Ark • '+(name(a.from)||'Deep space')+' → '+s?.name+' / '+name(a.to)+' • '+status,'#ffbf78')
+      add('Meet the Ark in orbit to stop its spores.','#e1adff')
     }
     add(rows.length?'Next cycle in '+(interval-second)+'s • Kill the Broodmother on an outdoor mission to purge a world.':'No active infestation.','#c6c0d5')
     for(const r of rows)add(levels[r.stage]+'   ·   '+r.name,['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
@@ -1238,3 +1332,86 @@ function installDossiers(core,animals){
   `
   document.head.append(style)
 }
+
+// 17. The Spore Ark
+// Dropnauts gives a ship its own position, heading, firing arcs and health.
+// Keep that moving parent. We only supply the living shell beneath it, so
+// the weapons, target marker and model always follow the same coordinates.
+// The bow points along positive X, height is Y and the two flanks are ±Z.
+function growArk(T){
+  const hull=new T.J(),shell=new T.ag(1,1),horn=new T.d(1,1,7)
+  hull.name='Voraxis Spore Ark'
+  const paint=[0x2e1645,0x783596,0xc07adc,0xffddb0,0xff7524,0x9f234c].map((color,i)=>
+    new T.t({color,flatShading:true,emissive:i===4?0xff4805:i===3?0x653722:0x21092b}))
+  function piece(parent,color,x,y,z,length,height,width,shape=shell){
+    const m=new T.v(shape,paint[color])
+    m.position.set(x,y,z)
+    m.scale.set(length,height,width)
+    parent.add(m)
+    return m
+  }
+  // A cone normally points up. Aim it between two local points instead,
+  // so changing the endpoint also changes the length and angle of a tusk.
+  function spine(parent,color,r,x,y,z,a,b,c){
+    const tip=new T.V(a-x,b-y,c-z)
+    const m=piece(parent,color,(x+a)/2,(y+b)/2,(z+c)/2,r,tip.length(),r,horn)
+    m.quaternion.setFromUnitVectors(new T.V(0,1,0),tip.normalize())
+  }
+  piece(hull,0,-3,12,0,39,10,14)
+  piece(hull,5,-21,12,0,19,11,15)
+  for(let i=0;i<7;i++){
+    const x=26-i*9,r=1-.032*(i-3)**2
+    piece(hull,1,x,15,0,9,10*r,17*r).rotation.z=-.27
+    piece(hull,2,x-3,17,0,4,9*r,15*r).rotation.z=-.35
+    spine(hull,3,2.3,x,21*r,0,x-10,29*r,0)
+  }
+  for(const side of [-1,1]){
+    // Mirrored scythes frame the mouth. Rows of smaller amber sacs mark
+    // the joints between chitin plates, like the Broodmother on the ground.
+    piece(hull,1,26,12,side*9,13,7,7)
+    spine(hull,3,5,31,12,side*10,52,14,side*4)
+    piece(hull,4,33,16,side*9,4,2,2)
+    for(let i=0;i<5;i++){
+      const x=15-i*10,z=side*(14-i*.55)
+      spine(hull,1,5,x,12,z,x-13,10,z+side*(15-i))
+      spine(hull,3,2,x-8,11,z+side*9,x-18,9,z+side*(16-i))
+      piece(hull,4,x,15,z,3,3,3).name='spore'
+    }
+    for(let i=0;i<3;i++){
+      const z=side*(4+i*4)
+      piece(hull,4,-34,12,z,6,3,3).name='spore'
+      spine(hull,2,2.7,-33,10,z,-52+i*3,8+i*3,z+side*6)
+    }
+  }
+  piece(hull,4,35,12,0,5,4,5).name='spore'
+  return hull
+}
+function arkView(T){
+  let template
+  const grown=new WeakMap()
+  return {update(dt,view){
+    if(!view.campaign?.encounter)return
+    // The space renderer creates a holder for each visible combatant.
+    // Clone once per holder. Clones share geometry and paint, but each
+    // has independent transforms so its breathing never moves a neighbour.
+    for(const ext of view.ext){
+      if(!(ext.ships instanceof Map))continue
+      for(const ship of ext.ships.values()){
+        if(ship.e?.cls!==arkClass||!ship.h)continue
+        let sacs=grown.get(ship.h)
+        if(!sacs){
+          template??=growArk(T)
+          const hull=template.clone()
+          sacs=[]
+          hull.traverse(m=>{if(m.name==='spore')sacs.push([m,m.scale.x])})
+          for(const child of ship.h.children)child.visible=false
+          ship.h.add(hull)
+          grown.set(ship.h,sacs)
+        }
+        if(ship.glow)ship.glow.visible=false
+        for(const [m,width] of sacs)m.scale.x=width*(1+.12*Math.sin(view.t*3+m.position.x*.12))
+      }
+    }
+  }}
+}
+
