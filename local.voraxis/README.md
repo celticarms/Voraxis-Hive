@@ -1,8 +1,8 @@
-# Voraxis Hive 0.7.0
+# Voraxis Hive 0.7.1
 
 ## Voraxis infection
 
-Any Hive attack that costs a soldier HP infects them. Repeated hits do not stack. Check **Ctrl+Shift+H** for infected soldiers and remaining treatment time. Extract them, including anyone still able to walk. Treatment takes at least three campaign minutes after evacuation (about 45 seconds at 4×). Other injuries or waiting for a bed can delay release. Check the reserve roster after treatment. Infection causes no extra combat damage.
+Any Hive attack that costs a soldier HP infects them. Repeated hits do not stack. Check **Ctrl+Shift+H** for infected soldiers and remaining treatment time. Extract them, including anyone still able to walk. Treatment takes at least 90 campaign seconds after evacuation (about 22.5 seconds at 4×). Other injuries or waiting for a bed can delay release. Check the reserve roster after treatment. Infection causes no extra combat damage.
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -12,7 +12,7 @@ Spinecasters deal 6 base damage. Quills against the squad use torso damage with 
 
 Press **Ctrl+Shift+H** to see the destination and countdown. Drag the **Voraxis Hive** heading to move the tracker. It remembers its position when reopened during the same session and stays inside the game window when resized. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. An interception costs the Hive that delivery. Its next launch still has to wait for production.
 
-Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
+Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and arrive twice as often as in 0.7.0.
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
@@ -39,7 +39,7 @@ The mix depends on the encounter. Only the infestation objective's Broodmother c
 
 ## Find and fight the Hive
 
-The first Ark approaches from deep space for 120 campaign seconds. Stopping it prevents the founding outbreak. Existing saves keep their colonies. On the first load of an older save, each colony starts with the full time for its current stage. Subsequent saves preserve time remaining. Flights resume with their remaining travel time after loading. The war log records incoming Arks and outbreaks.
+The first Ark approaches from deep space for 60 campaign seconds. Stopping it prevents the founding outbreak. Existing saves keep their colonies. On the first load after updating, existing Hive countdowns lose half their remaining time. Colonies without saved timers receive the new full stage duration. Subsequent saves preserve time remaining. Flights resume with their remaining travel time after loading. The war log records incoming Arks and outbreaks.
 
 Voraxis refuses truces and ceasefires. Relations with other powers show hostile while either side lacks both systems and armies, then war once both have forces. Existing Hive agreements are cleared when the campaign loads. Old news stays in the log.
 
@@ -47,13 +47,13 @@ Each planet follows its own clock from the moment spores land. Press **Ctrl+Shif
 
 | Stage | Duration |
 | --- | --- |
-| Spores | 60 minutes |
-| Nest | 120 more minutes |
+| Spores | 30 minutes |
+| Nest | 60 more minutes |
 | Hive world | Until the Broodmother is killed |
 
-The first Hive world starts a shared 240-minute production timer. The first expansion Ark can launch seven campaign hours after the founding spores land. Each launch starts another four hours of production for the whole faction. If no route is available, the Hive holds one ready Ark and checks again every five minutes. Ordinary orbital patrols do not spread spores.
+The first Hive world starts a shared 120-minute production timer. The first expansion Ark can launch three and a half campaign hours after the founding spores land. Each launch starts another two hours of production for the whole faction. If no route is available, the Hive holds one ready Ark and checks again every 150 seconds. Ordinary orbital patrols do not spread spores.
 
-The flight clock starts at launch. Travel takes 90 seconds within a system or 180 seconds across one lane. Spores only land after arrival. Losing the source colony or travel lane cancels the delivery. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
+The flight clock starts at launch. Travel takes 45 seconds within a system or 90 seconds across one lane. Spores only land after arrival. Losing the source colony or travel lane cancels the delivery. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
 
 ## Unlocking the Broodmother
 
@@ -67,7 +67,7 @@ Open the infected planet's **Site List** and land at a numbered **Voraxis Outpos
 
 An active outpost keeps its losses across visits and gains eleven reinforcements each time the infestation advances. A rebuilt outpost gets the full garrison for the current stage.
 
-**Ctrl+Shift+H** shows the cleared count and the next rebuild. Each planet starts its own 120-minute campaign countdown on the first clear. When it expires, the oldest cleared outpost regrows. The next rebuild takes another 120 minutes. Clearing other sites preserves the current countdown. For example, if you clear two sites 30 minutes apart, the first returns at minute 120 and the second at minute 240.
+**Ctrl+Shift+H** shows the cleared count and the next rebuild. Each planet starts its own 60-minute campaign countdown on the first clear. When it expires, the oldest cleared outpost regrows. The next rebuild takes another 60 minutes. Clearing other sites preserves the current countdown. For example, if you clear two sites 30 minutes apart, the first returns at minute 60 and the second at minute 120.
 
 Clears carry forward as the infestation matures. A new infestation starts from zero. If an outpost regrows or the stage increases during the assault, clear the remaining targets to unlock a fresh fight. An old Broodmother can no longer purge the planet.
 
@@ -81,23 +81,23 @@ Each stage adds three waves. The warning shows the current wave and total. Times
 
 | Stage | Outposts required | Waves | Broodmother arrival |
 | --- | ---: | ---: | ---: |
-| Spores | 3 | 3 | 1 min 40 sec |
-| Nest | 6 | 6 | 4 min 10 sec |
-| Hive World | 12 | 9 | 6 min 40 sec |
+| Spores | 3 | 3 | 50 sec |
+| Nest | 6 | 6 | 2 min 5 sec |
+| Hive World | 12 | 9 | 3 min 20 sec |
 
-Each set starts 150 seconds after the previous set. The first set begins at deployment.
+Each set starts 75 seconds after the previous set. The first set begins at deployment.
 
-* 10 seconds into the set, four Riftclaws arrive with up to 8, 16 or 24 Skitterlings depending on the stage.
-* At 50 seconds, a Hive Warrior arrives with three Spinecasters and up to 4, 8 or 12 Skitterlings.
-* At 100 seconds, the earlier sets send a Hive Warrior, four Riftclaws and up to 8 or 12 Skitterlings. The final set sends the Broodmother instead. Hive Worlds also send a Siege Behemoth.
+* 5 seconds into the set, four Riftclaws arrive with up to 8, 16 or 24 Skitterlings depending on the stage.
+* At 25 seconds, a Hive Warrior arrives with three Spinecasters and up to 4, 8 or 12 Skitterlings.
+* At 50 seconds, the earlier sets send a Hive Warrior, four Riftclaws and up to 8 or 12 Skitterlings. The final set sends the Broodmother instead. Hive Worlds also send a Siege Behemoth.
 
-The Broodmother hatches up to ten Skitterlings every 12 seconds. Infestation hatches stop at 42 active Skitterlings.
+The Broodmother hatches up to ten Skitterlings every 6 seconds. Infestation hatches stop at 42 active Skitterlings.
 
-Broodmothers have 35% armour and deal 20 base melee damage. Their starting health depends on the planet when they spawn. Spores give 650 HP, a Nest gives 900 HP and a Hive World gives 1,200 HP. Away from an infestation they have 650 HP. Army brood carriers share these stats and hatch up to ten Skitterlings every 12 seconds with a target, subject to the army cap.
+Broodmothers have 35% armour and deal 20 base melee damage. Their starting health depends on the planet when they spawn. Spores give 650 HP, a Nest gives 900 HP and a Hive World gives 1,200 HP. Away from an infestation they have 650 HP. Army brood carriers share these stats and hatch up to ten Skitterlings every 6 seconds with a target, subject to the army cap.
 
-Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four five-minute maintenance cycles. A rival can take a mature world and stop its launches, but the infestation remains until purged. Clearing the final infestation stops all future spread in that campaign.
+Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four 150-second maintenance cycles. A rival can take a mature world and stop its launches, but the infestation remains until purged. Clearing the final infestation stops all future spread in that campaign.
 
-Standalone noncampaign encounters retain the original 20, 75 and 145 second wave schedule.
+Standalone noncampaign encounters use waves at 10, 37.5 and 72.5 seconds.
 
 ## Learn from the code
 

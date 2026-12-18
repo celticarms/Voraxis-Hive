@@ -46,7 +46,7 @@ const types = {
 // the same health as Spores. Never edit the shared species when one
 // planet matures, or every other Broodmother would change with it.
 const motherHealth=[650,900,1200]
-const hatchSeconds=12,hatchCount=10
+const hatchSeconds=6,hatchCount=10
 function motherHp(colony){
   return motherHealth[(colony?.stage??1)-1]??motherHealth[0]
 }
@@ -56,25 +56,25 @@ function motherHp(colony){
 // In a fresh standalone encounter you'll see up to twelve Skitterlings.
 // Section 5 adjusts the times and counts for campaign colonies.
 const waves = [
-  [20,'Scouts inbound',[['vxSkitter',24],['vxClaw',4]]],
-  [75,'Warrior and spine battery',[['vxGuard',1],['vxSpine',3],['vxSkitter',12]]],
-  [145,'Siege Behemoth and Broodmother',[['vxSiege',1],['vxMother',1]]]
+  [10,'Scouts inbound',[['vxSkitter',24],['vxClaw',4]]],
+  [37.5,'Warrior and spine battery',[['vxGuard',1],['vxSpine',3],['vxSkitter',12]]],
+  [72.5,'Siege Behemoth and Broodmother',[['vxSiege',1],['vxMother',1]]]
 ]
 
 // Each stage adds a set of three attacks. The first two use the
 // original packs. Only the very last attack brings the Broodmother.
 // Earlier sets finish with a mixed pack so a kill on wave three cannot
 // skip the rest of a Hive World battle. Times count from deployment.
-const assault=[100,'Warrior and Riftclaws',[['vxGuard',1],['vxClaw',4],['vxSkitter',12]]]
+const assault=[50,'Warrior and Riftclaws',[['vxGuard',1],['vxClaw',4],['vxSkitter',12]]]
 const schedules=[waves]
 for(let stage=1;stage<=3;stage++){
   const plan=[]
   for(let set=0;set<stage;set++){
-    const offset=set*150
+    const offset=set*75
     const last=set===stage-1
-    plan.push([offset+10,...waves[0].slice(1)],
-              [offset+50,...waves[1].slice(1)],
-              [offset+100,...(last?waves[2]:assault).slice(1)])
+    plan.push([offset+5,...waves[0].slice(1)],
+              [offset+25,...waves[1].slice(1)],
+              [offset+50,...(last?waves[2]:assault).slice(1)])
   }
   schedules.push(plan)
 }
@@ -232,6 +232,15 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   let state
   function reset(data){
     state={elapsed:0,wave:0,retry:0,hatch:hatchSeconds,charge:0,...data}
+    // Elapsed time and the next spawn deadline share one clock. Scale
+    // both together on old saves so a half-finished wave stays halfway
+    // through its wait. Never repeat this conversion on a later reload.
+    if(data&&!data.fastTimers){
+      state.elapsed/=2
+      state.retry/=2
+      if(data.hatch!=null)state.hatch/=2
+    }
+    state.fastTimers=true
   }
   reset()
   const save=()=>({...state})
@@ -323,8 +332,8 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       reset({serial:colony.serial,post:prefix,gate:colony.gate||0})
       g.alert?.(postLabel(n)+' • Destroy the spire and its guards.','warn',6)
     }
-    if((state.elapsed+=dt)<Math.max(5,state.retry))return
-    state.retry=state.elapsed+5
+    if((state.elapsed+=dt)<Math.max(2.5,state.retry))return
+    state.retry=state.elapsed+2.5
     const lost=colony.losses[n]||[]
     const living=new Set(w.W.list.filter(a=>a.alive).map(a=>a.role))
     if(!state.center){
@@ -427,9 +436,9 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       const total=state.finalWave||plan.length
       if(colony&&state.wave===total&&!mother){
         // A missing objective would make the planet impossible to purge.
-        // Retry just the queen after 15 seconds, without a second Behemoth.
+        // Retry just the queen after 7.5 seconds, without a second Behemoth.
         state.wave=total-1
-        state.retry=state.elapsed+15
+        state.retry=state.elapsed+7.5
         state.replace=true
       }
       if(!eligible||state.wave>=total)return
@@ -437,7 +446,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       const due=state.replace?state.retry:wave[0]
       if((state.elapsed+=dt)<Math.max(due,state.retry))return
       const nav=g.nav,p=squad[0].pos
-      state.retry=state.elapsed+5
+      state.retry=state.elapsed+2.5
 
       // Try sixteen directions around the first deployed soldier. Convert the
       // navigation grid cell back to world coordinates. Adding half a cell
@@ -735,14 +744,14 @@ const faction={
 }
 
 // Dropnauts sends campaign seconds, including changes in game speed.
-// Keep the tuning values in minutes so 120 means two hours in the nest
-// itself. The five-minute maintenance check only handles territory,
+// Keep the tuning values in minutes so 60 means one hour in the nest
+// itself. The 150-second maintenance check only handles territory,
 // protection and retries when a finished Ark has no destination.
-const minute=60, interval=300
+const minute=60, interval=150
 // Keep one record per soldier in the campaign save. A swarm can bite a
 // soldier many times in a second. Adding time for every bite would make
 // recovery depend on how many Skitterlings surrounded the landing pad.
-const treatment=3*minute
+const treatment=1.5*minute
 function treatInfections(h,c,g){
   if(!h.infections||!g?.squad||!g.medbay)return
   for(const u of g.squad){
@@ -766,6 +775,11 @@ function treatInfections(h,c,g){
     // remaining minimum so this never restarts the clock or shortens a
     // longer injury. Campaign time survives saves while game time can reset.
     const left=patient.until-c.time
+    if(patient.previousUntil!=null){
+      const oldLeft=patient.previousUntil-c.time
+      if(admitted&&Math.abs(u.recoverAt-g.time-oldLeft)<1)u.recoverAt=g.time+Math.max(0,left)
+      delete patient.previousUntil
+    }
     if(left<=0){
       delete h.infections[u.id]
       g.alert?.(u.name+' • Voraxis infection cleared.','info',4)
@@ -774,7 +788,7 @@ function treatInfections(h,c,g){
     }
   }
 }
-const sporesTime=60*minute, nestTime=120*minute, arkTime=240*minute
+const sporesTime=30*minute, nestTime=60*minute, arkTime=120*minute
 const arkClass='local.voraxis:sporeArk'
 const levels=['','Spores','Nest','Hive world']
 const protectedHolding=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
@@ -785,7 +799,7 @@ const landable=p=>p.sites?.some(s=>!s.orbitSite&&!['outpost','route'].includes(s
 // Each colony keeps its own queue in the save. A stage change adds
 // new targets without taking away victories on the existing ones.
 const required=a=>3*2**(a.stage-1)
-const rebuildTime=120*minute
+const rebuildTime=60*minute
 const unlocked=a=>(a.cleared?.length||0)>=required(a)
 const postLabel=n=>'Voraxis Outpost '+String(n).padStart(2,'0')
 const bossRole=a=>'vx'+a.serial+'-boss-'+(a.gate||0)
@@ -951,6 +965,30 @@ export function campaignLayer(api,core,T,space=()=>null){
       // its full current stage once. A saved countdown always wins, even
       // when it is zero because the Ark is waiting for a valid route.
       const h=row.brood
+      // Version 0.7.1 halves the time still owed on an older save. A
+      // flight with 40 seconds left now takes 20. Convert its total too
+      // so the Ark keeps its position along the route. Immunity already
+      // counts turns, which now pass twice as often.
+      if(!h.fastTimers){
+        h.clock=(h.clock||0)/2
+        if(h.arkWait!=null)h.arkWait/=2
+        if(h.ark){
+          h.ark.left/=2
+          if(h.ark.duration!=null)h.ark.duration/=2
+        }
+        for(const a of Object.values(h.worlds)){
+          if(a.left!=null)a.left/=2
+          if(a.rebuildLeft!=null)a.rebuildLeft/=2
+        }
+        for(const patient of Object.values(h.infections||{})){
+          if(patient.until==null)continue
+          // The base game saves a separate ward deadline. Shorten it
+          // only if it matches our old timer, preserving longer injuries.
+          patient.previousUntil=patient.until
+          patient.until=c.time+Math.max(0,patient.until-c.time)/2
+        }
+        h.fastTimers=true
+      }
       for(const a of Object.values(h.worlds)){
         if(a.stage===3)h.arkWait??=arkTime
         else a.left??=a.stage===1?sporesTime:nestTime
@@ -962,7 +1000,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       track(c)
       return
     }
-    row.brood={worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
+    row.brood={fastTimers:true,worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
 
     // Lower scores win. Favor unclaimed worlds and avoid isolated systems
     // where spores would have no travel lanes to follow.
@@ -1055,7 +1093,7 @@ export function campaignLayer(api,core,T,space=()=>null){
   // The founding Ark approaches from deep space. Later flights require a
   // living Hive world, even when their destination is in the same system.
   function launch(c,origin,s,p){
-    const duration=!origin?120:origin.s===s?90:180
+    const duration=!origin?60:origin.s===s?45:90
     ledger(c).ark={from:origin?.p.id??null,to:p.id,system:s.id,left:duration,duration}
     note(c,s,p,'Spore Ark inbound for '+p.name+' in '+duration+'s. Intercept in orbit to prevent infestation.')
   }
@@ -1109,7 +1147,7 @@ export function campaignLayer(api,core,T,space=()=>null){
   // 12a. Planet clocks start on arrival, even halfway between two
   // maintenance checks. Only the first mature world starts production.
   // The entire faction shares that timer so ten worlds still launch at
-  // most one spreading Ark every four hours.
+  // most one spreading Ark every two hours.
   function advance(c){
     const h=ledger(c)
     const sources=new Set(),bases=[],pool=[]
@@ -1258,7 +1296,7 @@ export function campaignLayer(api,core,T,space=()=>null){
         }
 
         // Charge time only to things that already existed at the start
-        // of this step. A newly landed colony gets all sixty minutes.
+        // of this step. A newly landed colony gets all thirty minutes.
         let due=false
         for(const a of colonies){
           if(a.stage!==3){
