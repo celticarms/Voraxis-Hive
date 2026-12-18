@@ -19,10 +19,10 @@ export default async function setup(api) {
   const asset = file => import(new URL('./assets/'+file, document.baseURI).href)
   const [core, three] = await Promise.all([asset('boot-DDGX5QbZ.js'), asset('three-DNGhLaq4.js')])
   const get=name=>window.__sys?.get?.(name) || window.__sys?.[name]
-  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[])
+  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core))
 }
 
-export function install(api,species,T,wildlife,vehicles=()=>[]) {
+export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   if(species?.wildDog?.temper!=='hostile'||!Object.isExtensible(species)||!T.ag||!T.J)
     throw Error('Voraxis Hive requires Dropnauts boot-DDGX5QbZ')
   const boosted={}, definitions={}
@@ -79,6 +79,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[]) {
     }
   }
   const system={
+    ...campaign,
     name:'hive',
     siteLoaded(g,data){reset(data?.ext?.[system.name])},
     liveRestore(g,data){reset(data)},
@@ -93,12 +94,31 @@ export function install(api,species,T,wildlife,vehicles=()=>[]) {
         for(const a of w.W.list)if(a.sp===id)a.slot=null
       }
       if(!(dt>0))return
+      const strategic=campaign && g.campaign?.systems?.length
+      const colony=strategic && ledger(g.campaign)?.worlds[g.planet?.id]
+      if(colony && state.serial!==colony.serial)reset({serial:colony.serial})
+      let mother=false
+      for(const a of w.W.list)if(Object.hasOwn(types,a.sp)){
+        a.faction=hiveKey
+        if(a.sp==='vxMother' && a.alive && !a.leaving){
+          mother=true
+          if(colony && a.role==='vx'+colony.serial)a.vxSerial=colony.serial
+        }
+      }
       const squad=g.squad?.filter(active)||[]
       const eligible=squad.length && g.L && !g.L.underground && !g.L.sealed &&
         g.site.mode!=='outpost' && !g.extracting && !g.waveLive
-      fight(g,w,dt,eligible)
+      fight(g,w,dt,eligible && (!strategic||colony))
+      if(strategic&&!colony)return
+      if(colony && state.wave===3&&!mother){
+        state.wave=2
+        state.retry=state.elapsed+15
+        state.replace=true
+      }
       const wave=waves[state.wave]
-      if(!eligible||!wave||(state.elapsed+=dt)<Math.max(wave[0],state.retry))return
+      if(!eligible||!wave)return
+      const due=colony?[10,40,80][state.wave]:wave[0]
+      if((state.elapsed+=dt)<Math.max(due,state.retry))return
       const nav=g.nav,p=squad[0].pos
       state.retry=state.elapsed+5
       for(let i=0;i<16;i++){
@@ -108,12 +128,22 @@ export function install(api,species,T,wildlife,vehicles=()=>[]) {
         const x=nav.minX+cell[0]+.5,z=nav.minZ+cell[1]+.5
         if(squad.some(u=>Math.hypot(x-u.pos.x,z-u.pos.z)<44))continue
         let count=0
-        for(const [sp,n] of wave[2])
-          count+=w.W.spawnAround(sp,x,z,n,{role:'enc',spread:11}).length
+        for(const [sp,n] of wave[2]){
+          if(colony && sp==='vxSiege' && (colony.stage<3||state.replace))continue
+          const boss=colony && sp==='vxMother'
+          const amount=colony && sp==='vxSkitter'?Math.ceil(n*colony.stage/3):n
+          const batch=w.W.spawnAround(sp,x,z,amount,{role:boss?'vx'+colony.serial:'enc',spread:11})
+          for(const a of batch){
+            a.faction=hiveKey
+            if(boss)a.vxSerial=colony.serial
+          }
+          count+=batch.length
+        }
         if(!count)continue
         state.wave++
         g.invalidateTargets?.()
-        g.alert?.('Voraxis Hive • '+wave[1],'warn',5)
+        const message=colony?(state.wave===3?'Kill the Broodmother to purge this planet':levels[colony.stage]+' • '+wave[1]):wave[1]
+        g.alert?.('Voraxis Hive • '+message,'warn',5)
         break
       }
     }
@@ -253,5 +283,215 @@ class Brood {
   dispose(){
     for(const slot of this.slots)this.release(slot)
     for(const res of [this.shell,this.spike,...this.colors])res.dispose()
+  }
+}
+
+const hiveKey='local.voraxis:hive'
+const faction={
+  name:'Voraxis Hive',short:'Voraxis',glyph:'hex',col:'#c77bff',roster:'bloomborn',
+  aggression:1,rep0:-100,trades:false,bribable:false,galaxy:{systems:0},
+  info:'A predatory swarm. Destroy the Broodmother on an infected world to break its colony.'
+}
+const interval=300
+const levels=['','Spores','Nest','Hive world']
+const safeWorld=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
+  p.sites?.some(s=>s.status!=='lost'&&(s.mode==='outpost'||s.outpost||s.mode==='fob'&&['active','held'].includes(s.status)))
+const landable=p=>p.sites?.some(s=>!s.orbitSite&&!['outpost','route'].includes(s.mode))
+const ledger=c=>c?.factions?.[hiveKey]?.brood
+
+// Keep state on the native, namespaced faction record so saves stay independent.
+export function campaignLayer(api,core){
+  const war=core.$y
+  if(!war?.joinWar||!war.flipSystem||!war.flipWorld||!core.Oa)
+    throw Error('Voraxis needs the Dropnauts campaign war module')
+  api.patchTable({table:'FACTIONS',add:{[hiveKey]:faction}})
+  const track=tracker()
+  const note=(c,s,p,text)=>war.warNote(c,'world','Voraxis • '+text,s.id,true,p.id,false,{faction:hiveKey})
+  function seed(c,s,p){
+    const h=ledger(c)
+    h.worlds[p.id]={stage:1,serial:++h.serial}
+    note(c,s,p,'Spores detected on '+p.name+' in '+s.name+'. Kill the Broodmother outdoors. Ctrl+Shift+H opens the hive tracker.')
+  }
+  function init(c){
+    if(!c?.war||!c.factions||!c.systems?.length)return
+    const row=c.factions[hiveKey]??={log:[],tributes:0}
+    Object.assign(row,{rep:-100,war:true,forever:true,stance:'war',pact:false,ceasefire:0})
+    if(!c.war.members.includes(hiveKey)){
+      const rel=Object.fromEntries(c.war.members.map(k=>[k,'war']))
+      war.joinWar(c,hiveKey,{armies:false,rel})
+    }
+    if(row.brood){track(c);return}
+    row.brood={worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
+    const candidates=[]
+    for(const s of c.systems)for(const p of s.planets){
+      if(landable(p)&&!safeWorld(p)&&s.owner!=='player')
+        candidates.push({s,p,rank:(s.anchor?4:0)+(s.owner==='lost'?0:1)+(p.ward?.kind==='none'?0:1)+
+          ((c.lanes||[]).some(pair=>pair.includes(s.id))?0:8)})
+    }
+    candidates.sort((a,b)=>a.rank-b.rank)
+    if(candidates.length){
+      const {s,p}=candidates[0]
+      seed(c,s,p)
+    }
+    track(c)
+  }
+  function control(c,s){
+    const h=ledger(c)
+    const majority=s.planets.filter(p=>war.worldHolder(p)===hiveKey).length>s.planets.length/2
+    const take=majority&&!s.anchor&&s.owner!=='player'&&!s.planets.some(safeWorld)
+    if(s.owner!==hiveKey && take && !h.claims[s.id]){
+      const claim=h.claims[s.id]={previous:s.owner||'lost',addedBase:s.ownerBase==null}
+      if(claim.addedBase)s.ownerBase=claim.previous
+      war.flipSystem(c,s,claim.previous,hiveKey,{worlds:false})
+    }else if(!take && h.claims[s.id]){
+      const claim=h.claims[s.id]
+      if(s.owner===hiveKey)war.flipSystem(c,s,hiveKey,claim.previous,{worlds:false})
+      if(claim.addedBase && s.ownerBase===claim.previous)delete s.ownerBase
+      delete h.claims[s.id]
+    }
+  }
+  function occupy(c,s,p,a){
+    const owner=war.wardHeld(p)
+    if(owner){
+      a.ward={}
+      for(const k of ['faction','col','name','short','label','rival','control','occupied'])
+        a.ward[k]=p.ward[k]??null
+      war.flipWorld(c,p,owner,hiveKey)
+    }else{
+      a.prior=p.held??null
+      p.held=hiveKey
+      core.Oa(c)
+    }
+    note(c,s,p,p.name+' has become a hive world in '+s.name+'.')
+  }
+  function purge(c,s,p){
+    const h=ledger(c), a=h.worlds[p.id]
+    if(!a)return
+    delete h.worlds[p.id]
+    h.immune[p.id]=h.turn+4
+    // Only reverse our own occupation. Keep subsequent third-party conquests.
+    if(a.ward && war.wardHeld(p)===hiveKey){
+      const previous=core.jP[a.ward.faction]?a.ward.faction:'lost'
+      war.flipWorld(c,p,hiveKey,previous)
+      if(previous===a.ward.faction)for(const [k,v] of Object.entries(a.ward)){
+        if(v===null)delete p.ward[k]
+        else p.ward[k]=v
+      }
+    }
+    if(p.held===hiveKey){
+      if(a.prior)p.held=a.prior
+      else delete p.held
+      core.Oa(c)
+    }
+    control(c,s)
+    note(c,s,p,p.name+' purged. '+(Object.keys(h.worlds).length?'Spore resistance for four cycles.':'The last hive has fallen.'))
+  }
+  function advance(c){
+    const h=ledger(c)
+    h.turn++
+    const sources=new Set(),pool=[]
+    for(const s of c.systems){
+      for(const p of s.planets){
+        const a=h.worlds[p.id]
+        if(!a){
+          if(!safeWorld(p)&&landable(p)&&s.owner!=='player'&&!(h.immune[p.id]>h.turn))pool.push({s,p})
+          continue
+        }
+        if(safeWorld(p)||a.stage===3&&war.worldHolder(p)!==hiveKey){
+          purge(c,s,p)
+          continue
+        }
+        if(a.stage===1){
+          a.stage=2
+          note(c,s,p,'A nest has formed on '+p.name+' in '+s.name+'.')
+        }else if(a.stage===2){
+          a.stage=3
+          occupy(c,s,p,a)
+        }
+        if(a.stage===3)sources.add(s.id)
+      }
+      if(sources.has(s.id)||h.claims[s.id])control(c,s)
+    }
+    if(!sources.size)return
+    const frontier=new Set(sources)
+    for(const [x,y] of c.lanes||[]){
+      if(sources.has(x))frontier.add(y)
+      if(sources.has(y))frontier.add(x)
+    }
+    const targets=pool.filter(({s})=>frontier.has(s.id))
+    if(targets.length){
+      const {s,p}=targets[h.turn%targets.length]
+      seed(c,s,p)
+    }
+  }
+  api.on('faunaKilled',(animal,killer,g)=>{
+    if(animal?.sp!=='vxMother')return
+    const c=g?.campaign,h=ledger(c),id=g?.planet?.id
+    if(!h?.worlds[id]||animal.vxSerial!==h.worlds[id].serial)return
+    const s=c.systems.find(s=>s.planets.some(p=>p.id===id))
+    if(s){
+      purge(c,s,s.planets.find(p=>p.id===id))
+      g.alert?.('Broodmother dead • Planet purged','info',6)
+    }
+  })
+  return {
+    campaignInit:init,campaignLoaded:init,
+    campaignUpdate(c,dt){
+      if(!ledger(c))init(c)
+      const h=ledger(c)
+      if(!h||!(dt>0))return
+      h.clock+=dt
+      while(h.clock>=interval){h.clock-=interval;advance(c)}
+      track(c)
+    }
+  }
+}
+
+// Use text nodes for generated planet names. No changes to native map labels.
+function tracker(){
+  if(typeof document==='undefined')return ()=>{}
+  let current,box,second=-1
+  function draw(){
+    const h=ledger(current)
+    if(!box||!h)return
+    second=Math.floor(h.clock)
+    const rows=[]
+    for(const s of current.systems)for(const p of s.planets){
+      const a=h.worlds[p.id]
+      if(a)rows.push({name:s.name+' / '+p.name,stage:a.stage})
+    }
+    rows.sort((a,b)=>b.stage-a.stage||a.name.localeCompare(b.name))
+    const title=document.createElement('strong')
+    title.textContent='VORAXIS HIVE    •    '+rows.length+' infected'
+    title.style.color='#e1adff'
+    const close=document.createElement('button')
+    close.textContent='Close'
+    close.style.cssText='float:right;cursor:pointer;color:white;background:#4a305d;border:0;padding:4px 9px'
+    close.onclick=()=>{box.remove();box=null}
+    box.replaceChildren(close,title)
+    const add=(text,color)=>{
+      const line=document.createElement('div')
+      line.textContent=text
+      line.style.cssText='padding:7px 0;border-bottom:1px solid #483657;color:'+color
+      box.append(line)
+    }
+    add(rows.length?'Next cycle in '+(interval-second)+'s • Kill the Broodmother on an outdoor mission to purge a world.':'No active infestation.','#c6c0d5')
+    for(const r of rows)add(levels[r.stage]+'   ·   '+r.name,['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||!e.ctrlKey||!e.shiftKey||e.code!=='KeyH'||!ledger(current))return
+    e.preventDefault()
+    e.stopPropagation()
+    if(box){box.remove();box=null;return}
+    box=document.createElement('aside')
+    box.style.cssText='position:fixed;top:12vh;right:2vw;width:min(370px,85vw);max-height:70vh;overflow:auto;z-index:2147483646;padding:16px;background:#141021f7;color:white;border:1px solid #8753ad;font:14px/1.5 system-ui;pointer-events:auto'
+    for(const event of ['pointerdown','mousedown','wheel','click'])box.addEventListener(event,e=>e.stopPropagation())
+    document.body.append(box)
+    draw()
+  },true)
+  return c=>{
+    const changed=c!==current
+    current=c
+    if(box&&(changed||second!==Math.floor(ledger(c)?.clock)))draw()
   }
 }
