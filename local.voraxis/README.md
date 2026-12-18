@@ -1,6 +1,6 @@
-# Voraxis Hive 0.2.0
+# Voraxis Hive 0.2.1
 
-Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. This build uses the boot-DDGX5QbZ game modules. Keep a separate pre-mod save. Loading a campaign with the mod enabled starts an outbreak and saving records faction and ownership changes. Removing the mod does not undo a campaign.
+Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. The loader detects the game modules at startup. This release supports the Ic72MHNm and DDGX5QbZ builds. Keep a separate pre-mod save. Loading a campaign with the mod enabled starts an outbreak and saving records faction and ownership changes. Removing the mod does not undo a campaign.
 
 ## Find and fight the Hive
 
@@ -17,3 +17,4 @@ Deploy outdoors on an infected planet and remain on the ground. Squad deployment
 Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four campaign cycles. Rival conquests are respected. Clearing the final infestation stops all future spread in that campaign.
 
 Standalone noncampaign encounters retain the original 20, 75 and 145 second wave schedule.
+

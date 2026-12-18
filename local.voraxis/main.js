@@ -16,15 +16,25 @@ const active=u=>u?.alive && u.pos && !u.dead && !u.extracted && !u.boarded &&
   !u.indoors && !u.transit && !u.away && !u.civTraffic
 
 export default async function setup(api) {
-  const asset = file => import(new URL('./assets/'+file, document.baseURI).href)
-  const [core, three] = await Promise.all([asset('boot-DDGX5QbZ.js'), asset('three-DNGhLaq4.js')])
+  const base=new URL('./assets/',document.baseURI).href
+  const files=[...document.querySelectorAll('link[rel="modulepreload"],script[type="module"][src]')]
+    .map(el=>el.href||el.src).concat(performance.getEntriesByType('resource').map(r=>r.name))
+  const find=pattern=>files.find(url=>url?.startsWith(base)&&pattern.test(url))
+  const boot=find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
+  const threeURL=find(/\/three-[\w-]+\.js(?:\?.*)?$/)
+  const [core,three]=await Promise.all([
+    boot?import(boot):import(base+'boot-Ic72MHNm.js').catch(()=>import(base+'boot-DDGX5QbZ.js')),
+    import(threeURL||base+'three-DNGhLaq4.js')
+  ])
+  if(core.za?.wildDog?.temper!=='hostile'||!Object.isExtensible(core.za)||!three.ag||!three.J)
+    throw Error('Voraxis Hive cannot find compatible wildlife and rendering modules')
   const get=name=>window.__sys?.get?.(name) || window.__sys?.[name]
   install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core))
 }
 
 export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   if(species?.wildDog?.temper!=='hostile'||!Object.isExtensible(species)||!T.ag||!T.J)
-    throw Error('Voraxis Hive requires Dropnauts boot-DDGX5QbZ')
+    throw Error('Voraxis Hive needs compatible wildlife and rendering modules')
   const boosted={}, definitions={}
   for(const [id,[name,hp,armour,run,damage,bite,reach,size]] of Object.entries(types)){
     const def=species[id]=definitions[id]={...species.wildDog,name,hp,armour,damage,bite,reach,
@@ -301,8 +311,9 @@ const ledger=c=>c?.factions?.[hiveKey]?.brood
 
 // Keep state on the native, namespaced faction record so saves stay independent.
 export function campaignLayer(api,core){
-  const war=core.$y
-  if(!war?.joinWar||!war.flipSystem||!war.flipWorld||!core.Oa)
+  const war=Object.values(core).find(m=>['joinWar','flipSystem','flipWorld','worldHolder','wardHeld','warNote']
+    .every(k=>typeof m?.[k]==='function'))
+  if(!war||typeof core.Oa!=='function'||!core.jP?.lost)
     throw Error('Voraxis needs the Dropnauts campaign war module')
   api.patchTable({table:'FACTIONS',add:{[hiveKey]:faction}})
   const track=tracker()
