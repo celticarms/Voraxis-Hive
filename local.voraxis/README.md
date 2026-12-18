@@ -1,4 +1,4 @@
-# Voraxis Hive 0.5.2
+# Voraxis Hive 0.5.3
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -55,7 +55,9 @@ Deploy outdoors on an infected planet and remain on the ground. Squad deployment
 
 * 10 seconds - Up to 8, 16 or 24 Skitterlings depending on colony stage, plus four Riftclaws.
 * 50 seconds - Hive Warrior, three Spinecasters and up to 4, 8 or 12 Skitterlings. Kill the Warrior to remove its nearby speed and attack-rate boost. Break line of sight to evade spines.
-* 100 seconds - The Broodmother arrives. Mature hive worlds also send a Siege Behemoth. The Broodmother hatches up to six Skitterlings every 16 seconds after the first 12 seconds. Infestation hatches stop at 42 active Skitterlings.
+* 100 seconds - The Broodmother arrives. Mature hive worlds also send a Siege Behemoth. The Broodmother hatches up to ten Skitterlings every 12 seconds. Infestation hatches stop at 42 active Skitterlings.
+
+Broodmothers have 35% armour and deal 20 base melee damage. Their starting health depends on the planet when they spawn. Spores give 650 HP, a Nest gives 900 HP and a Hive World gives 1,200 HP. Away from an infestation they have 650 HP. Army brood carriers share these stats and hatch up to ten Skitterlings every 12 seconds with a target, subject to the army cap.
 
 Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four five-minute maintenance cycles. A rival can take a mature world and stop its launches, but the infestation remains until purged. Clearing the final infestation stops all future spread in that campaign.
 

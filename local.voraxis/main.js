@@ -35,7 +35,17 @@ const types = {
   vxSpine: ['Spinecaster',45,.08,5.8,6,2.6,32,.88],
   vxGuard: ['Hive Warrior',180,.32,6.6,17,1.45,2.7,1.32],
   vxSiege: ['Siege Behemoth',800,.46,4.1,29,1.85,3.9,2.1],
-  vxMother: ['Broodmother',650,.27,2.8,15,2,3,1.7]
+  vxMother: ['Broodmother',650,.35,2.8,20,2,3,1.7]
+}
+
+// Only health scales with infestation stage. Armour and bite damage
+// come from the shared row above. An encounter away from a colony uses
+// the same health as Spores. Never edit the shared species when one
+// planet matures, or every other Broodmother would change with it.
+const motherHealth=[650,900,1200]
+const hatchSeconds=12,hatchCount=10
+function motherHp(colony){
+  return motherHealth[(colony?.stage??1)-1]??motherHealth[0]
 }
 
 // Each wave holds a time, a warning and pairs of species keys and counts.
@@ -182,7 +192,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   // saved mission can overwrite them and older saves can omit newer fields.
   let state
   function reset(data){
-    state={elapsed:0,wave:0,retry:0,hatch:12,charge:0,...data}
+    state={elapsed:0,wave:0,retry:0,hatch:hatchSeconds,charge:0,...data}
   }
   reset()
   const save=()=>({...state})
@@ -223,13 +233,13 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         a.def=state.charge>10?brace:state.charge>8?rush:definitions.vxSiege
       } else if(a.sp==='vxMother'){
         if(canSpawn && (state.hatch-=dt)<=0){
-          state.hatch=16
+          state.hatch=hatchSeconds
 
           // For example, 40 active Skitterlings leave room for two more.
           // Refresh the target list so soldiers can spot the new arrivals.
           const room=42-hive.filter(b=>b.sp==='vxSkitter').length
           if(room>0){
-            w.W.spawnAround('vxSkitter',a.pos.x,a.pos.z,Math.min(6,room),{role:'enc',spread:7})
+            w.W.spawnAround('vxSkitter',a.pos.x,a.pos.z,Math.min(hatchCount,room),{role:'enc',spread:7})
             g.invalidateTargets?.()
           }
         }
@@ -292,7 +302,14 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
 
           // Wildlife saves the role string. Recover the colony number from it so
           // a restored Broodmother can still trigger the purge in section 13.
-          if(colony && a.role==='vx'+colony.serial)a.vxSerial=colony.serial
+          if(colony && a.role==='vx'+colony.serial){
+            a.vxSerial=colony.serial
+            // Wildlife restores current health, but rebuilds the maximum
+            // from the species table. Restore only the bar's denominator.
+            // Using the saved maximum also keeps a wounded boss wounded
+            // if her planet advances a stage during this encounter.
+            a.maxHp=state.motherMax??motherHp(colony)
+          }
         }
       }
       const squad=g.squad?.filter(active)||[]
@@ -340,7 +357,11 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
           const batch=w.W.spawnAround(sp,x,z,amount,{role:boss?'vx'+colony.serial:'enc',spread:11})
           for(const a of batch){
             a.faction=hiveKey
-            if(boss)a.vxSerial=colony.serial
+            if(boss){
+              a.vxSerial=colony.serial
+              state.motherMax=motherHp(colony)
+              a.hp=a.maxHp=state.motherMax
+            }
           }
           count+=batch.length
         }
@@ -1152,12 +1173,13 @@ export function installArmy(api,core,T){
     const sp=kind(u.role),def=core.za[sp]
     const health=u.maxHp>0?Math.min(1,u.hp/u.maxHp):1
     const a={sp,def,pos:u.pos,yaw:u.yaw||0,phase:0,stride:0,head:0,flinch:0,
-      atk:0,death:0,fall:1,age:0,alive:true,scan:0,repath:0,bite:0,charge:0,hatch:12}
+      atk:0,death:0,fall:1,age:0,alive:true,scan:0,repath:0,bite:0,charge:0,hatch:hatchSeconds}
     animals.set(u,a)
     u.faction=u.roster=hiveKey
     identify(u,a)
-    u.hp=Math.ceil(def.hp*health)
-    u.maxHp=def.hp
+    const colony=ledger(g.campaign)?.worlds[g.planet?.id]
+    u.maxHp=sp==='vxMother'?motherHp(colony):def.hp
+    u.hp=Math.ceil(u.maxHp*health)
     u.speed=def.speed[2]
     u.weapon=u.weaponKey='unarmed'
     u.w=core.eT.unarmed
@@ -1276,8 +1298,8 @@ export function installArmy(api,core,T){
     // Hatch through the normal spawn function. Each new Skitterling gets
     // a real battle ID. The cap keeps a long siege from growing forever.
     if(a.sp==='vxMother'&&t&&(a.hatch-=dt)<=0){
-      a.hatch=16
-      companions(u,g,'runner',6)
+      a.hatch=hatchSeconds
+      companions(u,g,'runner',hatchCount)
     }
     const d=t?distance(u,t):Infinity
     const reach=a.sp==='vxSpine'?quillReach(g,a,t):def.reach
@@ -1355,7 +1377,7 @@ const fieldNotes={
   vxSpine:['Ranged hunter','Quill shot','Matches base rifle range. Poor visibility forces it closer.'],
   vxGuard:['Brood leader','Blade arms','Nearby Hive creatures move faster and attack more often while this Warrior lives.'],
   vxSiege:['Siege beast','Ramming horns','Braces before a charge. Its horns hit hardest during the rush.'],
-  vxMother:['Brood carrier','Crushing jaws','Hatches up to six Skitterlings at a time. Killing this army brood carrier leaves the planetary nest intact.']
+  vxMother:['Brood carrier','Crushing jaws','Hatches up to ten Skitterlings at a time. Killing this army brood carrier leaves the planetary nest intact.']
 }
 function identify(u,a){
   const [title,,trait]=fieldNotes[a.sp]
