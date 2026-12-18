@@ -60,10 +60,10 @@ export default async function setup(api) {
   const boot=find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
   const threeURL=find(/\/three-[\w-]+\.js(?:\?.*)?$/)
 
-  // Some builds clear their resource history. Try the two known startup
+  // Some builds clear their resource history. Try the known startup
   // files only when we couldn't find the loaded one.
   const [core,three]=await Promise.all([
-    boot?import(boot):import(base+'boot-Ic72MHNm.js').catch(()=>import(base+'boot-DDGX5QbZ.js')),
+    boot?import(boot):import(base+'boot-BvNZvVKJ.js').catch(()=>import(base+'boot-Ic72MHNm.js')).catch(()=>import(base+'boot-DDGX5QbZ.js')),
     import(threeURL||base+'three-DNGhLaq4.js')
   ])
   if(core.za?.wildDog?.temper!=='hostile'||!Object.isExtensible(core.za)||!three.ag||!three.J)
@@ -852,6 +852,10 @@ export function installArmy(api,core,T){
     rig.slots.delete(a.slot)
     a.mesh=u.mesh
     u.body.pool=null
+    // Dropnauts draws soldier arms separately from the torso. Hiding
+    // the torso alone leaves a pair of hands floating over a Skitterling.
+    // Our models include their own limbs, so skip that second drawing pass.
+    u.body.armsBaked=true
     for(const child of u.mesh.children)child.visible=false
     u.mesh.scale.setScalar(1)
     u.mesh.add(a.slot.root)
@@ -990,6 +994,13 @@ export function installArmy(api,core,T){
     let a=animals.get(this)
     if(!a&&this.side==='hostile'&&belongs(this)&&this.alive)a=convert(this,g)
     if(!a||!this.alive)return original.call(this,dt,g)
+    // The game can roll a human name after setup has already finished.
+    // Restore the species on the first tick and after a save is loaded.
+    // The voice system recognises the stalker archetype as a creature.
+    // Keep role unchanged so a saved heavy still becomes a Behemoth
+    // when we load it again, even though both use the same animal sounds.
+    if(this.name!==a.def.name)this.name=a.def.name
+    if(this.archetype!=='stalker')this.archetype='stalker'
     dress(this,g,a)
     if(!this.mounted&&!this.boarded&&!this.extracted&&!(this.frozen>g.time))
       battle(this,g,a,dt)

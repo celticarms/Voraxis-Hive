@@ -1,5 +1,5 @@
-# Voraxis Hive 0.3.0
+# Voraxis Hive 0.3.1
 
-Replaces conventional Hive troops with alien creatures in tactical army battles.
+Hides leftover human arms, restores creature identities and updates startup support.
 
-[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.3.0/Voraxis-Hive-0.3.0.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
+[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.3.1/Voraxis-Hive-0.3.1.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)

@@ -1,8 +1,8 @@
-# Voraxis Hive 0.3.0
+# Voraxis Hive 0.3.1
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
-Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. This release was tested with build Ic72MHNm. Keep a separate pre-mod save. Loading a campaign with the mod enabled starts an outbreak and saving records faction and ownership changes. Removing the mod does not undo a campaign.
+Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. This release was tested with build BvNZvVKJ in a staged battle using a separate copy of Slot 7 and extra health on both sides. Keep a separate pre-mod save. Loading a campaign with the mod enabled starts an outbreak and saving records faction and ownership changes. Removing the mod does not undo a campaign.
 
 ## Alien battle roster
 
