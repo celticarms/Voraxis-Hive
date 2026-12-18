@@ -11,6 +11,7 @@
 // Sections 9 through 13 follow an infestation from its first spore to a purge.
 // Section 14 shows how the tracker reads a campaign without changing it.
 // Section 15 connects the same creatures to army battles and reinforcements.
+// Section 16 gives inspected Hive units their own portraits and field notes.
 //
 // In combat, g means the game, w means the wildlife system and a means one animal.
 // T holds the Three.js tools. dt is the number of game seconds since the last update.
@@ -837,6 +838,7 @@ export function installArmy(api,core,T){
   const Unit=core.hL, templates=core.hM
   const original=Unit.prototype.update
   const animals=new WeakMap(), scenes=new WeakMap()
+  installDossiers(core,animals)
   const kind=role=>roles[role]||(/^(v_|d_)/.test(role)?'vxSiege':'vxClaw')
 
   // Share shapes and materials across the whole scene. The unit mesh owns
@@ -869,7 +871,7 @@ export function installArmy(api,core,T){
       atk:0,death:0,fall:1,age:0,alive:true,scan:0,repath:0,bite:0,charge:0,hatch:12}
     animals.set(u,a)
     u.faction=u.roster=hiveKey
-    u.name=def.name
+    identify(u,a)
     u.hp=Math.ceil(def.hp*health)
     u.maxHp=def.hp
     u.speed=def.speed[2]
@@ -1044,10 +1046,84 @@ export function installArmy(api,core,T){
     // The voice system recognises the stalker archetype as a creature.
     // Keep role unchanged so a saved heavy still becomes a Behemoth
     // when we load it again, even though both use the same animal sounds.
-    if(this.name!==a.def.name)this.name=a.def.name
+    if(this.name!==a.def.name||this.ident!==a.identity)identify(this,a)
     if(this.archetype!=='stalker')this.archetype='stalker'
     dress(this,g,a)
     if(!this.mounted&&!this.boarded&&!this.extracted&&!(this.frozen>g.time))
       battle(this,g,a,dt)
   }
+}
+
+// 16. What the player sees when inspecting a Hive creature
+// The game keeps two names. Combat uses the unit's name, while the card
+// and casualty messages can read a cached person called ident. A nickname
+// even takes priority over the full name. Give the creature a fresh record
+// so a previous soldier's nickname and life story cannot follow it.
+const fieldNotes={
+  vxSkitter:['Swarm scout','Mandibles','Hunts in packs. A single bite is weak, but the pack can surround a wounded soldier.'],
+  vxClaw:['Close assault','Scythe claws','Hunts in pairs and strikes from just beyond biting distance.'],
+  vxSpine:['Ranged hunter','Quill shot','Fires up to 29 m. Break its line of sight to stop the next shot.'],
+  vxGuard:['Brood leader','Blade arms','Nearby Hive creatures move faster and attack more often while this Warrior lives.'],
+  vxSiege:['Siege beast','Ramming horns','Braces before a charge. Its horns hit hardest during the rush.'],
+  vxMother:['Brood carrier','Crushing jaws','Hatches up to six Skitterlings at a time. Killing this army brood carrier leaves the planetary nest intact.']
+}
+function identify(u,a){
+  const [title,,trait]=fieldNotes[a.sp]
+  const name=a.def.name
+  u.name=name
+  a.identity=u.ident={name,first:name,last:'',nick:'',rank:'',title,
+    role:title,roleKey:u.role,ageBand:title,trait,culture:'voraxis',seed:u.id??0}
+}
+
+// Draw one side of a face on an eight-column grid and mirror it. Each
+// species has a different crest. The eyes and jaw share the same palette
+// as the models in section 6. A dot leaves the background visible.
+const crests={
+  vxSkitter:['........','........','.....vvv','...vvppp','..vppppv','..ppvvvv'],
+  vxClaw:   ['.b......','.bb.....','..b...vv','..vb.vpp','..vvpppv','..ppvvvv'],
+  vxSpine:  ['..b.b.b.','..b.b.b.','..vbvbvb','..pppppp','..vppppv','..vpvvvv'],
+  vxGuard:  ['.......b','......bo','..b..bop','..vbvopp','.vvppppv','.ppvvvvv'],
+  vxSiege:  ['.b......','.bb.....','.bbb.vvv','.bbvpppp','vvvvpppv','vppvvvvv'],
+  vxMother: ['.....ooo','...oovvv','..ovvppp','.ovppppp','.ovppppv','..vpvvvv']
+}
+function portrait(sp){
+  const colors={p:'#b36fe1',v:'#64358e',b:'#ffe0ad',o:'#ff951f',d:'#251331'}
+  const rows=[...crests[sp],'..vddppv','..vbodpp','...voodd','...bvdvv',
+    '...bvdbd','...b.dbv','....b.dv','.....b.b','.......b','........']
+  let pixels=''
+  rows.forEach((row,y)=>[...row,...[...row].reverse()].forEach((c,x)=>{
+    if(colors[c])pixels+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[c]}"/>`
+  }))
+  return encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${pixels}</svg>`)
+}
+
+function installDossiers(core,animals){
+  // Dropnauts calls each entry in this list when it builds an NPC card.
+  // The marker on our attack row scopes every style to that one card.
+  // Switching to a human immediately restores the game's own portrait.
+  if(!Array.isArray(core.Rb)||!Object.isExtensible(core.Rb)||typeof document==='undefined'||!document.head)return
+  core.Rb.push(u=>{
+    const a=animals.get(u)
+    if(!a)return ''
+    const [,,armour]=types[a.sp]
+    return `<dt data-vx="${a.sp}">Attack</dt><dd>${fieldNotes[a.sp][1]}</dd>`+
+      `<dt>Carapace</dt><dd>${Math.round(armour*100)}% armour</dd>`
+  })
+  if(document.getElementById('voraxis-dossiers'))return
+  const style=document.createElement('style')
+  style.id='voraxis-dossiers'
+  // Keep the live condition, search status and other mods' rows. The
+  // first pair describes a firearm and the pair after condition describes
+  // worn armour. Neither describes a creature's natural weapons or shell.
+  const card='.dz-npc:has(dt[data-vx])'
+  style.textContent=`
+    ${card} .dz-pt, ${card} .dz-role, ${card} .dz-rank,
+    ${card} .dz-dl > :nth-child(-n+2),
+    ${card}:not(.is-dead) .dz-dl > .npc-cond + dt:not([data-vx]),
+    ${card}:not(.is-dead) .dz-dl > .npc-cond + dt:not([data-vx]) + dd {display:none}
+    ${card} .dz-head::before {content:"";flex:none;width:48px;height:48px;
+      border:1px solid #9760b7;background:#231a30 var(--vx-face) center/contain no-repeat}
+    ${Object.keys(crests).map(sp=>`.dz-npc:has(dt[data-vx="${sp}"]){--vx-face:url("data:image/svg+xml,${portrait(sp)}")}`).join('\n')}
+  `
+  document.head.append(style)
 }

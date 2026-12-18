@@ -1,5 +1,5 @@
-# Voraxis Hive 0.4.0
+# Voraxis Hive 0.4.1
 
-Sends fragile Skitterlings in packs and Riftclaws in pairs.
+Adds species portraits, attack details and field notes to army inspection.
 
-[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.4.0/Voraxis-Hive-0.4.0.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
+[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.4.1/Voraxis-Hive-0.4.1.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)

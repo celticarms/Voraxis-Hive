@@ -1,8 +1,12 @@
-# Voraxis Hive 0.4.0
+# Voraxis Hive 0.4.1
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
 Enable Voraxis Hive and allow its script in Dropnauts. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. The swarm update targets build BvNZvVKJ. Keep a separate pre-mod save. Loading a campaign with the mod enabled starts an outbreak and saving records faction and ownership changes. Removing the mod does not undo a campaign.
+
+## Inspecting a creature
+
+Select a Voraxis army unit to see its portrait, caste, attack and carapace rating. Section 16 of main.js explains how the game uses the same identity for inspection and casualty messages.
 
 ## Alien battle roster
 
