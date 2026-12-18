@@ -1,0 +1,7 @@
+{
+  "id": "local.voraxis",
+  "name": "Voraxis Hive",
+  "version": "0.1.0",
+  "description": "Six alien enemies in three outdoor waves. Includes Riftclaws. Disable standalone Riftclaw Brood to avoid extra encounters.",
+  "script": "main.js"
+}
