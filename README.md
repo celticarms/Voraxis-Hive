@@ -1,5 +1,5 @@
-# Voraxis Hive 0.5.4
+# Voraxis Hive 0.6.0
 
-Scales the assault to three, six or nine waves by stage.
+Requires three, six or twelve outpost clears and rebuilds one cleared site every 120 campaign minutes.
 
-[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.5.4/Voraxis-Hive-0.5.4.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)
+[Original ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.6.0/Voraxis-Hive-0.6.0.zip) · [Current release](https://github.com/celticarms/Voraxis-Hive/releases/latest)

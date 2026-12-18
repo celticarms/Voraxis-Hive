@@ -1,4 +1,4 @@
-# Voraxis Hive 0.5.4
+# Voraxis Hive 0.6.0
 
 All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
 
@@ -51,15 +51,27 @@ The first Hive world starts a shared 240-minute production timer. The first expa
 
 The flight clock starts at launch. Travel takes 90 seconds within a system or 180 seconds across one lane. Spores only land after arrival. Losing the source colony or travel lane cancels the delivery. The Hive claims a system when it holds more than half its planets. Anchor systems and systems containing protected worlds cannot be claimed automatically. Starting worlds and active player outposts are exempt from infestation.
 
-Deploy outdoors on an infected planet and remain on the ground. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
+## Unlocking the Broodmother
+
+Open the infected planet's **Site List** and land at a numbered **Voraxis Outpost**. Destroy its Hive Spire and all 11 guards (one Warrior, two Riftclaws and eight Skitterlings). Each site counts once until it regrows. The same garrison remembers its losses across visits. Player settlements and other factions' camps never count.
+
+**Ctrl+Shift+H** shows the cleared count and the next rebuild. Each planet starts its own 120-minute campaign countdown on the first clear. When it expires, the oldest cleared outpost regrows. The next rebuild takes another 120 minutes. Clearing other sites preserves the current countdown. For example, if you clear two sites 30 minutes apart, the first returns at minute 120 and the second at minute 240.
+
+Clears carry forward as the infestation matures. A new infestation starts from zero. If an outpost regrows or the stage increases during the assault, clear the remaining targets to unlock a fresh fight. An old Broodmother can no longer purge the planet.
+
+After the last clear, stay outdoors for the first wave or deploy at another outdoor site on that planet. Old saves with existing colonies receive the new outposts on load. Previously spawned bosses cannot bypass this requirement.
+
+## Fighting the waves
+
+The following times start when the fight unlocks and the squad is deployed outdoors. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
 
 Each stage adds three waves. The warning shows the current wave and total. Times below count active deployment time. Surviving creatures can overlap with later waves.
 
-| Stage | Waves | Broodmother arrival |
-| --- | ---: | ---: |
-| Spores | 3 | 1 min 40 sec |
-| Nest | 6 | 4 min 10 sec |
-| Hive World | 9 | 6 min 40 sec |
+| Stage | Outposts required | Waves | Broodmother arrival |
+| --- | ---: | ---: | ---: |
+| Spores | 3 | 3 | 1 min 40 sec |
+| Nest | 6 | 6 | 4 min 10 sec |
+| Hive World | 12 | 9 | 6 min 40 sec |
 
 Each set starts 150 seconds after the previous set. The first set begins at deployment.
 
@@ -67,7 +79,7 @@ Each set starts 150 seconds after the previous set. The first set begins at depl
 * At 50 seconds, a Hive Warrior arrives with three Spinecasters and up to 4, 8 or 12 Skitterlings.
 * At 100 seconds, the earlier sets send a Hive Warrior, four Riftclaws and up to 8 or 12 Skitterlings. The final set sends the Broodmother instead. Hive Worlds also send a Siege Behemoth.
 
-The Broodmother hatches up to ten Skitterlings every 12 seconds. Infestation hatches stop at 42 active Skitterlings. If a saved fight already reached the Broodmother, she remains the final objective.
+The Broodmother hatches up to ten Skitterlings every 12 seconds. Infestation hatches stop at 42 active Skitterlings.
 
 Broodmothers have 35% armour and deal 20 base melee damage. Their starting health depends on the planet when they spawn. Spores give 650 HP, a Nest gives 900 HP and a Hive World gives 1,200 HP. Away from an infestation they have 650 HP. Army brood carriers share these stats and hatch up to ten Skitterlings every 12 seconds with a target, subject to the army cap.
 
@@ -85,5 +97,5 @@ Open `main.js` in a text editor. The numbered comments explain how the mod works
 - **Tune the campaign.** Look for sporesTime, nestTime and arkTime in main.js. Each uses campaign minutes. Section 12a explains why a new colony gets a full stage even if its Ark arrives during fast-forward.
 - **Tune a wave.** In section 1, change the first Skitterling count from 24 to 12. Section 5 scales that count for each campaign stage. On a fresh spore world, expect up to four instead of eight.
 - **Change the model.** In section 6, change the last palette color from `0xff922b` to `0x33ffcc`. Look for color slot 4 in section 7 to predict which parts change. The separate emissive color adds a warm glow.
-- **Trace a victory.** Start at `seed` in section 10. Search for `serial`, then `vxSerial`, then `faunaKilled`. The same number connects a new outbreak to the Broodmother that can end it. Follow `purge` back to section 11 to see how the previous owner gets the planet back.
+- **Trace a victory.** Start at `seed` in section 10. Follow `postRole`, `bossRole` and `faunaKilled`. The outbreak number and rebuild history keep old kills from counting twice. Follow `purge` back to section 11 to see how the previous owner gets the planet back.
 
