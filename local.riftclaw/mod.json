@@ -1,0 +1,7 @@
+{
+  "id":"local.riftclaw",
+  "name":"Riftclaw Brood",
+  "version":"0.1.0",
+  "description":"A pair of fast, armoured Riftclaws hunts your squad on outdoor missions. Look for violet shells and ivory hooks.",
+  "script":"main.js"
+}
