@@ -1,4 +1,6 @@
-# Voraxis Hive 0.4.1
+# Voraxis Hive 0.4.2
+
+Skitterlings now deal 3 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and give the squad ten extra seconds between attacks.
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
@@ -34,8 +36,8 @@ Every five minutes of campaign time, spores become a nest and nests become hive 
 Deploy outdoors on an infected planet and remain on the ground. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
 
 * 10 seconds - Up to 8, 16 or 24 Skitterlings depending on colony stage, plus four Riftclaws.
-* 40 seconds - Hive Warrior, three Spinecasters and up to 4, 8 or 12 Skitterlings. Kill the Warrior to remove its nearby speed and attack-rate boost. Break line of sight to evade spines.
-* 80 seconds - The Broodmother arrives. Mature hive worlds also send a Siege Behemoth. The Broodmother hatches up to six Skitterlings every 16 seconds after the first 12 seconds. Infestation hatches stop at 42 active Skitterlings.
+* 50 seconds - Hive Warrior, three Spinecasters and up to 4, 8 or 12 Skitterlings. Kill the Warrior to remove its nearby speed and attack-rate boost. Break line of sight to evade spines.
+* 100 seconds - The Broodmother arrives. Mature hive worlds also send a Siege Behemoth. The Broodmother hatches up to six Skitterlings every 16 seconds after the first 12 seconds. Infestation hatches stop at 42 active Skitterlings.
 
 Kill the Broodmother to purge the whole planet. Surviving creatures remain dangerous. A purge restores prior ownership where the Hive still holds the planet and prevents reinfection for four campaign cycles. Rival conquests are respected. Clearing the final infestation stops all future spread in that campaign.
 
