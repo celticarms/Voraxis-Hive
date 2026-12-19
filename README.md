@@ -6,6 +6,10 @@
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother. **Beyond Mk III is optional.**
 
+## Help update the models
+
+**Looking for a graphic designer (GD) or 3D artist.** We’re updating the Voraxis creature and Spore Ark models. If you’d like to help, [open a GitHub issue](https://github.com/celticarms/Voraxis-Hive/issues/new) with a link to your portfolio and tell us which model you’d like to work on. Low-poly examples are especially welcome.
+
 ## Install on Windows
 
 **Keep a separate save from before you enable the Hive.** Saving records faction and territory changes. Disabling the mod can leave numbered landing sites behind. To return to a clean campaign, disable the mod, restart Dropnauts and load that earlier save.

@@ -4,6 +4,8 @@ The Hive now defends the skies above its colonies, hunts larger settlements more
 
 **Keep a save from before you enable the mod.** Disabling the Hive can leave numbered landing sites on a campaign map. To play without the Hive again, disable it, restart Dropnauts and load your original save.
 
+**Looking for a graphic designer (GD) or 3D artist.** We’re updating the Voraxis creature and Spore Ark models. If you’d like to help, [open a GitHub issue](https://github.com/celticarms/Voraxis-Hive/issues/new) with a link to your portfolio and tell us which model you’d like to work on. Low-poly examples are especially welcome.
+
 ## Changes since 0.7.1
 
 - **Spore Arks.** The first Ark and local flights take 10 campaign minutes. Crossing a lane takes 20. Hull doubles from 850 to 1,700, speed falls from 58 to 30 and turn rate drops from 0.46 to 0.20. The three guns keep their damage and range.
