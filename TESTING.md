@@ -1,8 +1,23 @@
-# Voraxis Hive 1.0.1 test notes
+# Voraxis Hive 1.0.6 test notes
 
-The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261219.0438.0bd3b852` with game module `C3iwc6_q`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.1/Voraxis-Hive-1.0.1.zip) contains the manifest, game script, ship registry and field guide. Tests and their input saves stay outside that ZIP.
+The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261219.0438.0bd3b852` with game module `C3iwc6_q`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.6/Voraxis-Hive-1.0.6.zip) contains the manifest, game script, ship registry and field guide. Tests and their input saves stay outside that ZIP.
 
-## In the game
+## Settlement defense in 1.0.6
+
+Balance passes are ongoing. These are individual runs with endgame equipment. They do not predict every landing.
+
+We ran the Windows game at 4× on Eldeth I, a Hive World, using copies of one single-player checkpoint. Both runs started with a fresh FOB, 400 supplies, six Atlas soldiers from Beyond Mk III and orbital raids enabled. A separate test script issued construction, repair, passenger, resupply and combat orders. No replacement soldiers joined. The released mod does not include that script. Beyond Mk III is optional.
+
+| Difficulty | First contact | First attack | Outcome |
+| --- | --- | --- | --- |
+| Veteran | 10:00 | 176 ground creatures and 8 Skyreavers | Held three attacks and grew to 43 residents. The base needed regular shipments. |
+| Ironclad | 10:00 | 352 ground creatures and 16 Skyreavers | All six soldiers went down in 38.5 game seconds with four cannons still powered. The colony fell when the reclaim timer expired. |
+
+Both settlements had 22 residents when the first wave hit. The Ironclad base still had 123 supplies and 129 food when the last defender fell. The same swarm can play out differently with other defenses, landing sites or support timing.
+
+We also loaded six simulated 1.0.1 campaign snapshots twice using the packaged 1.0.6 script. The serialized campaigns matched their originals, including a partially elapsed outpost rebuild. These checks use campaign hooks and cover a different scenario from the 0.7.1 timer conversion below.
+
+## Earlier 1.0.1 playtests
 
 - **Upgrading a live battle.** With only the Hive active, the Windows game restored an older single-player Eldeth battle with a crowned Broodmother. The new save recorded 54 namespaced outpost markers and the same landing site. Loading it again brought back the fight and the six-person squad. This test used a copy of an existing campaign.
 - **Earlier saves.** We tested a 1.0.0 outbreak clock through a save and restart on a preliminary 1.0.1 build. The remaining time fell by 241.53 seconds over 241.53 campaign seconds. The final build also passed the older Eldeth battle test above.
@@ -25,12 +40,12 @@ Use the [commands in the README](README.md#compatibility-and-tests). The tests r
 
 | Test | Coverage |
 | --- | --- |
-| [Campaign and creatures](test-voraxis.mjs) | Growth, launch timing, local and cross-system travel, interceptions, diplomacy, garrisons, settlement production, feeding, recovery, air defences, tracker and purge |
+| [Campaign and creatures](test-voraxis.mjs) | Difficulty scaling, rendering, FOB protection, faction withdrawals, growth, launch timing, local and cross-system travel, interceptions, diplomacy, garrisons, settlement production, feeding, recovery, air defences, tracker and purge |
 | [Shield and acid](test-voraxis-shields.mjs) | Armour penetration, partial shield charges, acid duration and refresh, shield recharge delay and combat healing |
 | [Orbital combat](test-ark-combat.mjs) | Game spawn, steering, fire and damage functions against a stationary target. A lone Ark spawned with 1,700 hull, fired three guns and retreated below 425 HP. This is an isolated combat check. Player weapons are stubbed. The test also loads the bundled renderer and checks the animated 72-part model. |
 | [Pod redeployment](test-voraxis-redeploy.mjs) | Cancellation, launch, old saves, longer injuries and the four affected soldiers from an Eldeth checkpoint. The live race was tested through campaign hooks. |
-| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1 and 1.0.1 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
+| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1 and 1.0.6 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
 
-In a separate campaign simulation with 39 planets and no interceptions, eight planets were infected at 32 campaign hours and 24 at 96 hours. Results depend on the galaxy, eligible targets and player actions.
+In an earlier campaign simulation with 39 planets and no interceptions, eight planets were infected at 32 campaign hours and 24 at 96 hours. Results depend on the galaxy, eligible targets and player actions.
 
 **Keep a pre-mod backup.** The game's missing-mod cleanup can leave numbered sites behind. To remove the Hive from a campaign, disable the mod and load a save from before activation.

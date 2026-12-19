@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import {install,rollRelief} from './local.voraxis/main.js'
+import {install,rollRelief,mobScale,mobPower} from './local.voraxis/main.js'
 const b=fs.readFileSync(process.argv[2] || 'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
 const h=JSON.parse(b.toString('utf8',16,16+b.readUInt32LE(12)))
 const entries=h.files.dist.files.assets.files
@@ -27,6 +27,18 @@ const {World,attack}=vm.runInNewContext(code+';({World:Et,attack:I})',{
   K:species,st:()=>()=>.5,nt:String,et:T.V,ot:()=>true,at:()=>false,w:{cap:30},Q:()=>1,
   lt:{on:false},R:0,it:()=>0,rt:()=>1,ut:()=>{},dt:()=>{}
 })
+const ranks=[['recruit',1,1],['veteran',2,1.1],['ironclad',4,1.2]]
+for(const [preset,copies,power] of ranks){
+ const campaign={difficulty:{preset,wave:1.3}}
+ assert.equal(mobScale(campaign),copies)
+ assert.equal(mobPower(campaign),power)
+ for(const roll of [.1,.45,.7,.89,.99]){
+   const base=rollRelief(3,()=>roll,68,1.25)
+   const scaled=rollRelief(3,()=>roll,68,1.25,copies)
+   assert.equal(scaled.size,base.size*copies)
+   for(const [sp,n] of Object.entries(base.pack))assert.equal(scaled.pack[sp],n*copies)
+ }
+}
 for(const [stage,min,max] of [[1,15,25],[2,30,45],[3,50,75]]){
  const totals={}
  for(let i=0;i<100;i++){
@@ -145,6 +157,101 @@ for(const id of hiveSpecies){
 }
 for(const sp of ['vxSporePod','vxSkyreaver','vxLance'].map(spId))wild.W.make(sp,5,6,{role:'test'})
 list.push(wild.W.make(spId('vxCore'),5,6,{role:'test'}))
+
+// A shared draw call still needs a separate transform for every shell,
+// leg and spine. Give each Skitterling a different square so a duplicate
+// model cannot hide a missing one behind the right total instance count.
+function checkSwarmRendering(rig,sample){
+ const swarm=[],pending=new Set()
+ function add(n){
+   while(swarm.length<n){
+     const i=swarm.length,slot=rig.alloc()
+     const animal={...sample,pos:{x:i%32*10,z:Math.floor(i/32)*10},yaw:0,y:0,
+       alive:true,dead:false,death:0,atk:0,phase:0,stride:0,head:0,flinch:0,fall:1}
+     swarm.push({slot,animal})
+   }
+   for(const {slot,animal} of swarm)rig.put(slot,animal,true)
+ }
+ function flush(visible){
+   rig.flush()
+   // Five shell colours plus one cone batch. The ivory tail tip shares
+   // the spines' colour, but its shape still needs a separate draw.
+   assert.equal(rig.batches.length,6)
+   const squares=new Map(),matrix=new T.n()
+   for(const {mesh} of rig.batches){
+     assert(mesh.isInstancedMesh&&mesh.parent)
+     if(!pending.has(mesh)){
+       pending.add(mesh)
+       mesh.addEventListener('dispose',()=>pending.delete(mesh))
+     }
+     assert(mesh.count<=mesh.instanceMatrix.count)
+     if(visible.length)assert(mesh.visible&&mesh.count>0)
+     for(let i=0;i<mesh.count;i++){
+       mesh.getMatrixAt(i,matrix)
+       const e=matrix.elements
+       assert(e.every(Number.isFinite))
+       const key=Math.round(e[12]/10)+','+Math.round(e[14]/10)
+       squares.set(key,(squares.get(key)||0)+1)
+     }
+   }
+   assert.equal(squares.size,visible.length)
+   for(const {animal:{pos}} of visible)assert.equal(squares.get(pos.x/10+','+pos.z/10),35)
+   // When buffers grow the old meshes must stop drawing and release
+   // their GPU allocations. Only the current six may remain in use.
+   assert.equal(pending.size,6)
+   let meshes=0
+   scene.traverse(o=>{if(o.isMesh)meshes++})
+   assert.equal(meshes,6)
+ }
+ add(2)
+ flush(swarm)
+ add(760)
+ flush(swarm)
+ assert.equal(rig.slots.size,760)
+ const [first,second]=swarm
+ first.animal.pos={x:-30,z:40}
+ first.animal.phase=.25
+ first.animal.stride=1
+ first.animal.yaw=1.2
+ first.animal.atk=.4
+ for(const [i,{slot,animal}] of swarm.entries())rig.put(slot,animal,i%2===0)
+ flush(swarm.filter((_,i)=>i%2===0))
+ assert(!second.slot.root.visible)
+ // Compare the moving first animal against the ordinary rig used by
+ // the fallback renderer. Check every rotation and scale as well as
+ // translation. A frozen leg would pass the position test above.
+ const Regular=wild.rigs.get(spId('vxMother')).constructor
+ const reference=new Regular(new T.J(),T,'vxSkitter'),pose=reference.alloc()
+ reference.put(pose,first.animal,true)
+ pose.root.updateMatrixWorld(true)
+ const pieces=[]
+ pose.root.traverse(o=>{if(o.isMesh)pieces.push(o)})
+ for(const {mesh,parts} of rig.batches){
+   const expected=pieces.filter(o=>o.geometry.type===mesh.geometry.type&&o.material.color.equals(mesh.material.color))
+   assert.equal(expected.length,parts.length)
+   expected.forEach((part,i)=>{
+     const actual=new T.n()
+     mesh.getMatrixAt(i,actual)
+     assert(actual.elements.every((v,j)=>Math.abs(v-part.matrixWorld.elements[j])<1e-5))
+   })
+ }
+ reference.dispose()
+ // Dropnauts can show a body on explored terrain while hiding a live
+ // creature beside it. The body remains until release, without its bar.
+ for(const {slot,animal} of swarm)rig.put(slot,animal,false)
+ flush([])
+ Object.assign(first.animal,{dead:true,alive:false,death:1,hp:0})
+ rig.put(first.slot,first.animal,true)
+ rig.put(second.slot,second.animal,true)
+ flush([first,second])
+ assert(!first.slot.fill.visible&&!first.slot.track.visible)
+ assert(second.slot.fill.visible&&second.slot.track.visible)
+ for(const entry of swarm)if(entry!==second)rig.release(entry.slot)
+ assert.equal(rig.slots.size,1)
+ rig.put(second.slot,second.animal,true)
+ flush([second])
+ return pending
+}
 for(const [id,rig] of wild.rigs){
  const a=find(id),slot=rig.alloc()
  assert(!a.neutral)
@@ -153,7 +260,6 @@ for(const [id,rig] of wild.rigs){
  a.atk=.3
  a.target=soldier
  rig.put(slot,a,true)
- if(id===spId('vxSpine'))assert(slot.dart.visible)
  const peer=rig.alloc()
  const sample={...a,alive:true,hp:a.def.hp}
  rig.put(peer,sample,true)
@@ -166,16 +272,116 @@ for(const [id,rig] of wild.rigs){
  assert(!slot.root.visible&&slot.fill.parent===slot.root)
  rig.put(slot,{...sample,alive:false},true)
  assert(!slot.track.visible&&!slot.fill.visible)
+ rig.flush()
  scene.updateMatrixWorld()
  let meshes=0
  scene.traverse(o=>{assert(o.matrixWorld.elements.every(Number.isFinite));if(o.isMesh)meshes++})
+ assert(meshes>0,id)
  console.log(a.name,a.hp,meshes)
+ let pending
+ if(id===spId('vxSkitter')){
+   rig.release(slot)
+   rig.release(peer)
+   pending=checkSwarmRendering(rig,sample)
+ }
  rig.dispose()
+ if(pending){
+   assert.equal(pending.size,0)
+   assert.equal(rig.slots.size,0)
+   console.log('760 Skitterling models in six batches, movement, fog, bodies and cleanup passed')
+ }
  assert.equal(scene.children.length,0)
+}
+// Dropnauts clears the registry after disposing a site's models. The
+// next deployment should build fresh rigs instead of reusing old ones.
+wild.rigs.clear()
+
+// Draw the same mixed pack twice. The second installation stands in for
+// a game update where the private InstancedMesh export has moved. The
+// ordinary models then give us a reference for every joint, including
+// the projectile that only appears during a Spinecaster's attack.
+{
+ const castes=['vxSkitter','vxClaw','vxSpine','vxGuard','vxSiege'].map(spId)
+ const pack=castes.flatMap((sp,i)=>[0,1,2].map(j=>({
+   ...find(sp),pos:{x:j*12,z:i*8},yaw:.3*j,y:1,phase:.2*j,stride:1,
+   head:0,flinch:0,death:0,fall:1,dead:false,alive:true,hp:species[sp].hp,
+   atk:j*.2,target:soldier
+ })))
+ function renderer(three){
+   const g={...game,scene:new T.J()},rigs=new Map()
+   const W={game:g,list:pack.map(a=>({...a}))}
+   let system
+   install({registerSystem(o){system=o},log(){}},{wildDog:species.wildDog},three,()=>({W,rigs}))
+   function clear(){
+     for(const rig of rigs.values())rig.dispose()
+     rigs.clear()
+     assert.equal(g.scene.children.length,0)
+   }
+   function load(){
+     const save=JSON.parse(JSON.stringify(system.liveSnapshot(g)))
+     clear()
+     system.liveRestore(g,save)
+     system.update(g,0)
+     for(const a of W.list){
+       assert.equal(a.slot,null,'A reload must clear stale slots')
+       a.slot=rigs.get(a.sp).alloc()
+     }
+   }
+   load()
+   return {rigs,load,clear,draw(){
+     W.list.forEach(({sp,slot},i)=>rigs.get(sp).put(slot,pack[i],!pack[i].hidden))
+     for(const sp of castes)rigs.get(sp).flush()
+     g.scene.updateMatrixWorld(true)
+   }}
+ }
+ const fast=renderer(T),regular=renderer({...T,a5:undefined})
+ function compare(darts){
+   fast.draw()
+   regular.draw()
+   for(const sp of castes){
+     const rig=fast.rigs.get(sp),reference=regular.rigs.get(sp)
+     assert(rig.batches?.length&&!reference.batches,sp)
+     assert.equal(rig.slots.size,3)
+     const pieces=[]
+     for(const {root} of reference.slots)root.traverseVisible(o=>{if(o.isMesh)pieces.push(o)})
+     let count=0
+     for(const {mesh} of rig.batches){
+       const expected=pieces.filter(o=>o.geometry.type===mesh.geometry.type&&o.material.color.equals(mesh.material.color))
+       assert.equal(mesh.count,expected.length,sp)
+       assert.equal(mesh.visible,mesh.count>0,sp)
+       count+=mesh.count
+       expected.forEach((part,i)=>{
+         const actual=new T.n()
+         mesh.getMatrixAt(i,actual)
+         assert(actual.elements.every((v,j)=>Math.abs(v-part.matrixWorld.elements[j])<1e-5),sp)
+       })
+     }
+     assert.equal(count,pieces.length,sp)
+     if(sp===spId('vxSpine')){
+       const quills=rig.batches.find(b=>b.geometry===rig.spike&&b.material===rig.colors[4])
+       assert.equal(quills.mesh.count,darts)
+     }
+   }
+ }
+ compare(2)
+ // Hide a shooter and kill the other one. A body still occupies a
+ // drawing slot but neither quill should survive the next flush.
+ for(const [i,a] of pack.entries()){
+   if(i%3===1)a.hidden=true
+   if(i%3===2)Object.assign(a,{alive:false,dead:true,death:1,hp:0})
+ }
+ compare(0)
+ fast.load()
+ regular.load()
+ for(const a of pack)a.hidden=false
+ compare(1)
+ fast.clear()
+ regular.clear()
+ console.log('Mixed ground castes, quill flight, fog, death, reload and fallback rendering passed')
 }
 console.log('Passed wave, restore, aura, shooting, vehicle, charge, brood and model checks')
 
-import {campaignLayer,warnHive} from './local.voraxis/main.js'
+import {campaignLayer,warnHive,overrunBases} from './local.voraxis/main.js'
 for(const token of ['Ghr as a0Q','Dd as OJ','ce as jR','flipWorld:vB','joinWar:gYe','flipSystem:oH','worldHolder:pYe','wardHeld:Il','jeo as gU'])assert(s.includes(token),token)
 assert(source('live-tables').includes('jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
 assert(source('wildlife-system').includes('Dt("faunaKilled",n,r||null,t)'))
@@ -203,7 +409,12 @@ const mockSpace={start(c,faction,opts){
  return c.encounter={id:42,faction,foes:[{cls,alive:true}]}
 }}
 let death,flip,ended
-const api={on(event,f){if(event==='encounterEnded')ended=f;else if(event==='systemFlipped')flip=f;else{assert.equal(event,'faunaKilled');death=f}},
+const api={on(event,f){
+   if(event==='encounterEnded')ended=f
+   else if(event==='systemFlipped')flip=f
+   else if(event==='faunaKilled')death=f
+   else assert(['footholdPlanted','footholdGrew','stagingFounded'].includes(event),event)
+ },
  patchTable({table,add}){if(table==='ROSTERS'){assert(add[key].weights.runner);return};assert.equal(table,'FACTIONS');ctx.sv(key,add[key])},
  registerSystem(o){sys=o;o.name='mod:local.voraxis:hive'},log:console.log}
 const ships={corvette:{}}
@@ -221,6 +432,80 @@ let c={factions:{},time:0,systems:[system(planet('home',{start:true})),system(pl
  system(planet('out',{sites:[{mode:'outpost'},{mode:'mission'}]})),system(planet('isolated'))],
  lanes:[['A','B'],['B','home'],['A','out']],war:{members:['colonial','frontier'],player:[],rel:{},armies:[],occ:{},flips:0}}
 const hives=()=>c.factions[key].brood.worlds
+{
+ // A capital can outlive the invasion that placed it. The map holds a
+ // site, the army holds a camp record, and the faction can already be
+ // marked gone. Retiring only the live faction leaves a hostile base on
+ // the map forever. Give the Hive all three cases on one planet.
+ const p=planet('front',{sites:[]})
+ const outbreak={stage:2}
+ const trial={time:900,systems:[system(p)],war:{members:['frontier','colonial',key]},
+   factions:{[key]:{brood:{worlds:{[p.id]:outbreak}}}},subfactions:{},
+   encampments:{list:[]},ship:{credits:123,supply:40}}
+ function capital(id,parent){
+   const subKey='sf:'+p.id+':'+id,capId='cap-'+id
+   const sub={key:subKey,home:p.id,capital:capId,holdings:[{planet:p.id}],planets:[p.id]}
+   if(parent)Object.assign(sub,{parent,foothold:'invasion'})
+   const camp={id:capId,planet:p.id,kind:'capital',sub:subKey,capital:subKey}
+   const site={id:capId,mode:'fob',type:'encampment',status:'unknown',encamp:{id:capId,kind:'capital'}}
+   trial.subfactions[subKey]=sub
+   trial.encampments.list.push(camp)
+   p.sites.push(site)
+   return {sub,camp,site}
+ }
+ const stale=capital(0,'frontier'),live=capital(1,'colonial'),minor=capital(2)
+ stale.sub.gone={t:300,why:'withdrawn'}
+ stale.sub.holdings=[]
+ minor.sub.owner='frontier'
+ const barracks={id:'army',type:'army',mode:'fob',status:'unknown',census:{owner:'frontier'}}
+ // A player can occupy a former army site without changing its type.
+ // Protect each indication separately, including a saved construction
+ // site whose current status no longer says that the player is here.
+ const holdings=[
+   {...barracks,id:'home',mode:'outpost',status:'outpost',outpost:{}},
+   {...barracks,id:'owned',census:{owner:'player'}},
+   {...barracks,id:'occupied',status:'active'},
+   {...barracks,id:'built',state:{structures:[{kind:'wall'}]}}
+ ].map(site=>structuredClone(site))
+ p.sites.push(barracks,...holdings)
+ const protectedSites=structuredClone({minor,holdings})
+ const retired=[]
+ const core={Oa(){},retireCamp(site,options={}){
+   retired.push(site.id)
+   site.exCamp={from:site.type,kind:site.encamp.kind,how:options.how,at:options.at}
+   delete site.encamp
+   site.type='wilderness'
+   return site.exCamp
+ }}
+ // Nests are still contested. Only a mature infestation drives away
+ // outside powers, and the player should receive no credit for that.
+ const before=structuredClone(trial)
+ overrunBases(trial,p,core)
+ assert.deepEqual(trial,before)
+ outbreak.stage=3
+ overrunBases(trial,p,core)
+ for(const {camp,site} of [stale,live]){
+   assert.equal(camp.gone,'driven')
+   assert.equal(camp.cleared,trial.time)
+   assert.equal(camp.won,undefined)
+   assert.equal(site.exCamp.kind,'capital')
+   assert(!site.encamp)
+ }
+ assert.deepEqual(stale.sub.gone,{t:300,why:'withdrawn'})
+ assert(live.sub.gone)
+ assert.deepEqual(live.sub.holdings,[])
+ assert.deepEqual(barracks.baseDown,{by:key,at:trial.time})
+ assert.equal(barracks.census.stance,'razed')
+ assert.deepEqual({minor,holdings},protectedSites)
+ assert.deepEqual(trial.ship,before.ship)
+ // A second maintenance pass must leave the original dates intact.
+ trial.time+=150
+ const after=structuredClone(trial)
+ overrunBases(trial,p,core)
+ assert.deepEqual(trial,after)
+ assert.deepEqual(retired.sort(),[stale.site.id,live.site.id].sort())
+ console.log('Hive World withdrawals, stale capitals, army bases and protected sites passed')
+}
 {
  // A mid-battle save contains both the live fight and planet snapshots.
  // Migrating only the current fight would leave an old garrison broken on
@@ -362,6 +647,160 @@ const hives=()=>c.factions[key].brood.worlds
  assert(!sys.airThreats(game,craft))
  assert(!game.drones.some(a=>a.alive))
  assert(!list.some(a=>a.alive))
+ for(const [preset,copies,power] of ranks){
+   game.campaign.difficulty={preset}
+   worlds.aa={stage:3,serial:5,cleared:[],patrols:{[site.id]:{3:4}}}
+   game.drones=[]
+   list.length=0
+   tick(.1)
+   tick(.1)
+   assert.equal(game.drones.length,4*copies)
+   assert.equal(worlds.aa.patrols[site.id][3],4)
+   assert.equal(game.drones[0].maxHp,Math.round(85*power))
+   assert.equal(game.drones[0].w.dmg,7*(preset==='ironclad'?1:power))
+   assert.equal(list.length,2)
+   delete worlds.aa
+   tick(.1)
+ }
+ delete game.campaign.difficulty
+ // Keep the real drone controller from the AA checks above. A quiet
+ // wildlife list alone would miss Skyreavers attacking the landing craft.
+ // Exercise both sides of the lock on the same kind of numbered FOB.
+ const squad=game.squad,alerts=[]
+ game.alert=text=>alerts.push(text)
+ Object.assign(site,{mode:'fob',status:'active',[postKey]:1})
+ function land(saved){
+   list.length=0
+   game.drones=[]
+   game.fob={structures:[{starter:true},{dress:true},{gov:true},{kind:'clearLZ'}]}
+   sys.siteLoaded(game,saved?{ext:{[sys.name]:saved}}:null)
+ }
+ function quiet(){
+   assert.equal(sys.snapshot(game).wave,0)
+   assert.equal(list.length,0)
+   assert.equal(game.drones.length,0)
+   assert.equal(sys.airThreats(game,craft).length,0)
+ }
+ // The HUD can draw many times while the player has paused to plan
+ // a wall. It must read the campaign deadline without spending time.
+ function countdown(){
+   const labels=[]
+   globalThis.innerWidth=1000
+   globalThis.innerHeight=700
+   try{
+     sys.hud({save(){},restore(){},fillRect(){},fillText(text){labels.push(text)}},game)
+   }finally{
+     delete globalThis.innerWidth
+     delete globalThis.innerHeight
+   }
+   return labels
+ }
+ for(const unlocked of [false,true]){
+   const cleared=unlocked?Array.from({length:12},(_,i)=>i+1):[]
+   worlds.aa={stage:3,serial:6,cleared,losses:{}}
+   alerts.length=0
+   land()
+   game.squad=[]
+   tick(.1)
+   quiet()
+   assert.equal(worlds.aa.fobReadyAt?.[site.id],undefined)
+   game.campaign.time+=30
+   game.squad=squad
+   tick(.1)
+   const end=game.campaign.time+600
+   assert.equal(worlds.aa.fobReadyAt[site.id],end)
+   assert.match(countdown()[0],/FORTIFY.*10:00/)
+   tick(0)
+   assert.match(countdown()[0],/FORTIFY.*10:00/)
+   quiet()
+   // Save the planet and mission separately, just as Dropnauts does.
+   // Time spent away still counts, and building during the grace period
+   // must not make a returning squad look like an older, active battle.
+   game.campaign.time+=120
+   tick(.1)
+   worlds.aa=JSON.parse(JSON.stringify(worlds.aa))
+   sys.liveRestore(game,JSON.parse(JSON.stringify(sys.liveSnapshot(game))))
+   game.fob.structures.push({kind:'generator',built:true})
+   // A different post regrows while this squad is away. Relocking the
+   // Broodmother resets tactical waves, but the FOB still has the same
+   // deadline. Unlock again exactly at expiry to check the order of both
+   // resets. The scouts must not get an extra five seconds of travel.
+   if(unlocked){
+     worlds.aa.cleared.pop()
+     worlds.aa.gate=1
+   }
+   game.campaign.time=end-1
+   tick(.1)
+   quiet()
+   assert.match(countdown()[0],/FORTIFY.*0:01/)
+   assert.equal(worlds.aa.fobReadyAt[site.id],end)
+   assert.equal(alerts.filter(text=>text.includes('10 minutes')).length,1)
+   if(unlocked){
+     worlds.aa.cleared.push(12)
+     worlds.aa.gate=2
+   }
+   game.campaign.time=end
+   tick(.1)
+   assert.equal(worlds.aa.fobReadyAt[site.id],0)
+   assert.deepEqual(countdown(),[])
+   assert(game.drones.length>=3)
+   assert(find(spId('vxSporePod'))&&find(spId('vxLance')))
+   assert(sys.airThreats(game,craft).length>0)
+   if(unlocked){
+     // The first approach counts toward the ten minutes. A player who
+     // cleared every post should see scouts immediately at expiry.
+     assert.equal(sys.snapshot(game).wave,1)
+     assert.equal(list.filter(a=>a.sp===spId('vxSkitter')).length,190)
+   }else{
+     tick(2.5)
+     assert(find(spId('vxCore')))
+     assert.equal(sys.snapshot(game).wave,0)
+     assert(!list.some(a=>a.vxCrowned))
+   }
+   // Clear the tactical state without clearing the planet record. Even
+   // an empty landing pad must not grant another ten minutes on return.
+   land()
+   game.campaign.time+=10
+   tick(.1)
+   assert.equal(worlds.aa.fobReadyAt[site.id],0)
+   assert(game.drones.length>0)
+ }
+ // Planting a flag during construction should neither strand the colony
+ // shuttle in an instant air attack nor buy another ten minutes.
+ worlds.aa={stage:3,serial:7,cleared:[],losses:{}}
+ land()
+ tick(.1)
+ const opening=game.campaign.time+600
+ game.campaign.time+=180
+ game.site.mode='outpost'
+ game.site.colony={pop:20}
+ tick(.1)
+ quiet()
+ assert.match(countdown()[0],/FORTIFY.*7:00/)
+ game.campaign.time=opening
+ tick(.1)
+ assert.equal(worlds.aa.fobReadyAt[site.id],0)
+ assert.equal(sys.snapshot(game).reliefCount,1)
+ assert.equal(sys.snapshot(game).wave,0)
+ assert(list.some(a=>a.role==='enc'))
+ assert(game.drones.length>0)
+ game.site.mode='fob'
+ delete game.site.colony
+ // An old save has no deadline yet. Either a previous attack or player
+ // construction is enough evidence that the site is already in use.
+ for(const battle of [false,true]){
+   worlds.aa={stage:3,serial:7,cleared:[],losses:{}}
+   land(battle?{serial:7,gate:0,elapsed:5,wave:1,fastTimers:true}:null)
+   if(!battle)game.fob.structures.push({kind:'wall',built:false})
+   tick(.1)
+   assert.equal(worlds.aa.fobReadyAt[site.id],0)
+   assert(game.drones.length>0)
+ }
+ delete game.alert
+ delete game.fob
+ delete worlds.aa
+ tick(.1)
+ console.log('Ten-minute FOB setup, save, expiry, gate, air defences and existing sites passed')
  list.length=0
  delete game.L.pad
  game.drones=[]
@@ -811,20 +1250,25 @@ function enter(i,n){
  list.length=0
  sys.siteLoaded(game,null)
 }
-function clearSite(i,n){
+function clearSite(i,n,copies=1,power=1){
  enter(i,n)
  tick(5)
  const stage=hives()[game.planet.id].stage
- const size=1+11*stage
+ const size=1+11*stage*copies
  assert.equal(list.length,size)
  assert.deepEqual(['vxCore','vxSkitter','vxClaw','vxGuard','vxSpine','vxSiege','vxMother'].map(spId).map(sp=>list.filter(x=>x.sp===sp).length),
-   [1,7*stage-2,2*stage,stage,stage,1,1])
- assert.equal(find(spId('vxSiege')).maxHp,[0,200,400,800][stage])
+   [1,...[7*stage-2,2*stage,stage,stage,1,1].map(n=>n*copies)])
+ assert.equal(new Set(list.map(a=>a.role)).size,size)
+ assert.equal(find(spId('vxSiege')).maxHp,Math.round([0,200,400,800][stage]*power))
  const sentry=find(spId('vxMother'))
  assert.equal(sentry.def.name,'Broodmother')
  assert(!sentry.vxCrowned)
- assert.equal(sentry.maxHp,[0,120,180,240][stage])
+ assert.equal(sentry.maxHp,Math.round([0,120,180,240][stage]*power))
  sentry.hp=37
+ // The wildlife loader restores HP and the shared species definition.
+ // Discard the mod's transient fields like a real reload would.
+ delete sentry.vxPower
+ sentry.maxHp=650
  sys.liveRestore(game,sys.liveSnapshot(game))
  tick(20)
  assert.equal(sentry.hp,37+sentry.maxHp*.2)
@@ -847,7 +1291,7 @@ function clearSite(i,n){
  assert.equal(a.cleared.length,before+1)
  return core
 }
-function visit(i){
+function visit(i,copies=1,power=1){
  game.planet=c.systems[i].planets[0]
  game.site=game.planet.sites[0]
  list.length=0
@@ -857,6 +1301,15 @@ function visit(i){
  const times=[5,25,50,80,100,125,155,175,200].slice(0,stage*3)
  const alerts=[]
  game.alert=msg=>alerts.push(msg)
+ // A blocked deployment must not use up a wave or announce an empty attack.
+ // Restore from the snapshot so the clock tests below still start at zero.
+ const entry=sys.liveSnapshot(game),land=game.nav.nearestFree
+ game.nav.nearestFree=()=>null
+ try{tick(5)}finally{game.nav.nearestFree=land}
+ assert.equal(list.length,0)
+ assert.equal(sys.snapshot(game).wave,0)
+ assert.equal(alerts.length,0)
+ sys.liveRestore(game,entry)
  let elapsed=0
  for(const [index,due] of times.entries()){
    tick(due-elapsed-1)
@@ -891,6 +1344,38 @@ function visit(i){
      rig.release(slot)
    }else tick(1)
    assert(list.length>before)
+   if(index%3===0){
+     // Everything in this slice arrived on the same update, including
+     // the repeated scout waves at 80 and 155 seconds on a Hive World.
+     const group=list.slice(before),skitters=[0,48,96,190][stage]*copies
+     assert.equal(group.length,skitters+4*copies)
+     assert.equal(group.filter(a=>a.sp===spId('vxSkitter')).length,skitters)
+     assert.equal(group.filter(a=>a.sp===spId('vxClaw')).length,4*copies)
+     assert(group.every(a=>a.hp===a.maxHp&&a.hp===Math.round(species[a.sp].hp*power)))
+     assert(group.every(a=>a.def.damage===species[a.sp].damage*power))
+     assert(group.every(a=>a.alive&&a.faction==='local.voraxis:hive'&&a.role==='enc'))
+     const cells=group.map(a=>a.pos.x+','+a.pos.z)
+     assert.equal(new Set(cells).size,group.length)
+     assert(group.every(a=>Math.hypot(a.pos.x-soldier.pos.x,a.pos.z-soldier.pos.z)>=36))
+     // Allocate every model at once so reusing one drawing slot for
+     // two animals cannot hide a population limit from this check.
+     const models=group.map(a=>{
+       const rig=wild.rigs.get(a.sp),slot=rig.alloc()
+       rig.put(slot,a,true)
+       assert(slot.root.visible&&slot.fill.visible)
+       return {rig,slot}
+     })
+     assert.equal(new Set(models.map(m=>m.slot.root)).size,group.length)
+     for(const {rig,slot} of models)rig.release(slot)
+     console.log('Scout wave',index+1,'stage',stage,skitters,'Skitterlings +',4*copies,'Riftclaws, unique cells and models')
+   }else if(index%3===1){
+     assert.equal(list.length-before,(1+3+4*stage)*copies)
+     assert.equal(list.slice(before).filter(a=>a.sp===spId('vxSpine')).length,3*copies)
+   }else if(index===times.length-1){
+     assert.equal(list.length-before,1+(stage===3?3:1)*copies)
+   }else{
+     assert.equal(list.length-before,(5+4*stage)*copies)
+   }
    assert.equal(sys.snapshot(game).wave,index+1)
    assert(alerts.at(-1).includes('Wave '+(index+1)+'/'+times.length))
    if(index===1)assert(find(spId('vxGuard')))
@@ -898,8 +1383,10 @@ function visit(i){
    sys.liveRestore(game,JSON.parse(JSON.stringify(sys.liveSnapshot(game))))
  }
  assert.equal(list.filter(a=>a.sp===spId('vxMother')).length,1)
- assert.equal(list.filter(a=>a.sp===spId('vxSiege')).length,1)
- assert.equal(find(spId('vxSiege')).maxHp,[0,200,400,800][stage])
+ assert.equal(list.filter(a=>a.sp===spId('vxSiege')).length,copies)
+ assert.equal(find(spId('vxSiege')).maxHp,Math.round([0,200,400,800][stage]*power))
+ assert.equal(find(spId('vxMother')).def.damage,20)
+ assert.equal(find(spId('vxSpine')).def.damage,6*power)
  assert.equal(new Set(list.map(a=>a.sp)).size,6)
  delete game.alert
 }
@@ -1052,9 +1539,23 @@ for(const [stage,hp] of [[1,650],[2,900],[3,12000]]){
    enter(1)
    tick(500)
    assert(!list.length)
-   clearSite(1,n)
+   const [preset,copies,power]=ranks[(n-1)%3]
+   c.difficulty={preset}
+   clearSite(1,n,copies,power)
+   delete c.difficulty
  }
  assert.equal(hives().A.cleared.length,total)
+ for(const [preset,copies,power] of ranks){
+   c.difficulty={preset}
+   visit(1,copies,power)
+   assert.equal(find(spId('vxMother')).maxHp,hp)
+   // With the scouts gone the unique boss can hatch her first clutch.
+   const queen=find(spId('vxMother'))
+   list.splice(0,list.length,queen)
+   tick(7)
+   assert.equal(list.filter(a=>a.sp===spId('vxSkitter')).length,10*copies)
+   delete c.difficulty
+ }
  visit(1)
  assert.equal(find(spId('vxMother')).hp,hp)
  assert.equal(find(spId('vxMother')).maxHp,hp)
@@ -1282,7 +1783,18 @@ globalThis.document={body:{append(el){panel=el}},createElement(){return {
 }}}
 const hud=campaignLayer(api,{UW:{corvette:{}},jP:ce,Oa:ctx.Dd,a0Q:campaignWar},T,()=>mockSpace)
 hud.campaignLoaded(c)
-assert.equal(hud.canEncounter(c,'local.voraxis:hive',{kind:'raid'}),false)
+// The optional campaign may already be orbiting a Hive World. Give the
+// raid check two known destinations instead of assuming the player's ship
+// is still over a clean planet after 32 hours of simulated spread.
+{
+ const orbit={ship:{planet:'clean'},factions:{[key]:{brood:{worlds:{infested:{stage:3}}}}}}
+ assert.equal(hud.canEncounter(orbit,key,{kind:'raid'}),false)
+ orbit.ship.planet='infested'
+ const raid={kind:'raid',landers:2}
+ assert.notEqual(hud.canEncounter(orbit,key,raid),false)
+ assert.deepEqual(raid.fleet,[[cls,1]])
+ assert.equal(raid.landers,0)
+}
 assert.notEqual(hud.canEncounter(c,'raiders',{kind:'raid'}),false)
 assert.notEqual(hud.canEncounter(c),false)
 assert.notEqual(hud.canEncounter(c,'local.voraxis:hive',{kind:'war'}),false)
@@ -1304,7 +1816,18 @@ assert.equal(rollRelief(3,()=>0,0,.75).size,38)
 assert.equal(rollRelief(3,()=>0,0,1.25).size,63)
 guide.els[1].els[1].onclick()
 guide.els[2].els[1].onclick()
-assert.equal(panel.els[2].els.length,1+Object.keys(hives()).length+(c.factions[key].brood.ark?2:0))
+// A campaign saved mid-fight can include patients and open FOB timers.
+// Check each kind of row so an extra casualty cannot hide a missing world.
+const rows=panel.els[2].els.map(el=>el.textContent)
+const patients=Object.keys(settings.infections||{}).length
+const building=c.systems.flatMap(s=>s.planets).reduce((count,p)=>count+
+  p.sites.filter(site=>site.mode==='fob'&&hives()[p.id]?.fobReadyAt?.[site.id]>c.time).length,0)
+assert.equal(rows.filter(text=>text.startsWith('Infection •')).length,patients)
+assert.equal(rows.filter(text=>text.startsWith('Fortify ')).length,building)
+assert.equal(rows.filter(text=>text.includes('outposts cleared')).length,Object.keys(hives()).length)
+assert.equal(rows.length,2+Object.keys(hives()).length+(settings.ark?2:0)+patients+building)
+const [,swarm,stat]=ranks.find(([id])=>id===c.difficulty?.preset)??ranks[0]
+assert.equal(panel.els[2].els[0].textContent,'Swarms ×'+swarm+' • Creature HP and damage +'+Math.round((stat-1)*100)+'% • One boss')
 const grip=panel.els[1]
 grip.onpointerdown({button:0,pointerId:2,clientX:530,clientY:90,preventDefault(){}})
 assert.equal(grip.captured,2)
@@ -1499,21 +2022,75 @@ import {installArmy} from './local.voraxis/main.js'
    assert.equal(update(.25),hp?2:0)
  }
  console.log('Army feeding amounts, thresholds, cooldowns and Skitterling exclusion passed')
- // A company made entirely of one role still gets one of each missing
- // caste. A later reinforcement cannot replace a dead Behemoth.
- for(const role of ['runner','raider','heavy','marksman','officer','corpsman']){
+ // Start from a single army slot so we can tell its own pack apart from
+ // the missing castes. A runner supplies four Skitterlings on Recruit.
+ // A company that lacks a runner only gets one. Both numbers double at
+ // each step, including the regular Broodmothers in the army.
+ // Each row gives the original pack size, health and attack damage.
+ const armyStats={
+   runner:[4,10,1],raider:[2,48,9],heavy:[1,800,29],
+   marksman:[1,45,6],officer:[1,180,17],corpsman:[1,650,20]
+ }
+ const count=role=>g.units.filter(u=>u.role===role).length
+ for(const [preset,scale,power] of [['recruit',1,1],['veteran',2,1.1],['ironclad',4,1.2]]){
+   const hostileDmg={recruit:.75,veteran:1,ironclad:1.2}[preset]
+   g.campaign={difficulty:{preset,hostileDmg}}
+   g.squad=[]
+   for(const [role,[pack,hp,hit]] of Object.entries(armyStats)){
+     g.site={mode:'mission'}
+     g.units=[]
+     const original=add(0,role)
+     tickArmy();tickArmy()
+     for(const caste of Object.keys(armyStats))
+       assert.equal(count(caste),scale*(caste===role?pack:1),preset+' '+role+' → '+caste)
+     assert.equal(g.units.length,(pack+5)*scale)
+     assert.equal(new Set(g.units.map(u=>u.pos.x+','+u.pos.z)).size,g.units.length)
+     assert.equal(original.maxHp,Math.round(hp*power))
+     assert(g.units.filter(u=>u.role===role).every(u=>u.maxHp===original.maxHp))
+     // Only advance the original unit so its companions cannot contribute.
+     // Apply the native hostile multiplier once at the target. Ironclad
+     // already adds 20% there. A second bonus would turn 120% into 144%.
+     let received=0
+     const target={alive:true,side:'friendly',pos:{x:1,z:0},damage(n){received+=n}}
+     g.units.push(target)
+     original.update(.3,g)
+     const expected=hit*(preset==='recruit'?hostileDmg:power)
+     assert(Math.abs(received*hostileDmg-expected)<1e-6,preset+' '+role+' dealt '+received)
+     target.alive=false
+     g.units.splice(g.units.indexOf(target),1)
+     // A reinforcement gets its own pack, but cannot refill a dead
+     // Behemoth's place in the opening formation.
+     g.units.find(u=>u.role==='heavy').alive=false
+     const before=count('runner')
+     add(20,'runner')
+     tickArmy();tickArmy()
+     assert.equal(count('runner'),before+4*scale)
+     assert.equal(count('heavy'),scale)
+   }
+   // Restoring a battle first assigns old soldiers to map slots, then
+   // creates any remaining survivors by signature. Neither pass should
+   // award fresh companions, even when loading an Ironclad company.
    g.site={mode:'mission'}
    g.units=[]
-   g.squad=[]
-   add(0,role)
+   g._adopt={pool:new Map()}
+   const wounded=add(0,'raider')
+   wounded.maxHp=48
+   wounded.hp=24
+   delete g._adopt
+   g._sigOverride='survivor'
+   const survivor=add(20,'runner')
+   survivor.hp=survivor.maxHp*.75
+   delete g._sigOverride
+   for(const u of g.units)u.update(0,g)
+   assert.equal(wounded.maxHp,Math.round(48*power))
+   assert.equal(wounded.hp,wounded.maxHp*.5)
+   assert.equal(survivor.maxHp,Math.round(10*power))
+   assert.equal(survivor.hp,survivor.maxHp*.75)
    tickArmy();tickArmy()
-   assert.deepEqual(new Set(g.units.map(u=>u.role)),new Set(['runner','raider','heavy','marksman','officer','corpsman']))
-   assert.equal(g.units.length,role==='runner'?9:role==='raider'?7:6)
-   g.units.find(u=>u.role==='heavy').alive=false
-   add(20,'runner')
-   tickArmy()
-   assert.equal(g.units.filter(u=>u.role==='heavy').length,1)
+   assert.equal(g.units.length,2)
+   assert.equal(g._arrPut,false)
  }
+ delete g.campaign
  g.site={mode:'mission'}
  g.units=[]
  g.nav.nearestFree=()=>null

@@ -1,11 +1,13 @@
-# Voraxis Hive 1.0.1
+# Voraxis Hive 1.0.6
+
+**Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Share feedback on GitHub](https://github.com/celticarms/Voraxis-Hive/issues/new) or in the [Workshop comments](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106).
 
 **Keep a separate save from before enabling the Hive.** To return to a clean campaign, disable the mod and load that save. Dropnauts can remove the faction and still leave numbered landing sites on your planets. Avoid overwriting your original save when testing an update.
 
 ## Install or update on Windows
 
 1. Back up your campaign and close Dropnauts. For an update, move your old `local.voraxis` folder out of the mods directory.
-2. Extract `Voraxis-Hive-1.0.1.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory.
+2. Extract `Voraxis-Hive-1.0.6.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory.
 3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Select **Reload mods**.
 4. Open a campaign and press **Ctrl+Shift+H** to check your tracker. Beyond Mk III is optional.
 
@@ -19,11 +21,35 @@ If an update breaks loading, check **Mods → Show Problems** and include the er
 
 ## Before you land
 
+**Fresh FOBs get 10 campaign minutes to fortify on every difficulty.** The timer starts when troops reach the surface on an infested planet. At 4× that gives you 2 minutes and 30 seconds. Watch the countdown on the battlefield or open **Ctrl+Shift+H**. Use the time to build power, place turrets and bring in ammunition.
+
+This delay covers the site's Hive garrison, ground waves, Skyreavers and local anti-air, including a fresh landing for the Broodmother assault. Orbital raids, unrelated enemies, production losses and the planet's outpost rebuild clock remain active. The deadline stays with that landing site for the infestation. Leaving, reloading or unlocking the boss again cannot renew it. Existing forts, ongoing battles and established settlements keep their normal schedules.
+
+Founding a permanent outpost during setup keeps the remaining time. At zero, the first attack scales with the new population. Subsequent attacks use the settlement schedule. To pursue the Broodmother, leave the assault site as a temporary FOB or land at another eligible site.
+
 When your ship reaches an infested planet, check the arrival warning for air defences and production losses. Open **Ctrl+Shift+H** for incoming Spore Arks and outpost rebuilds. The live countdowns use campaign minutes and seconds. Expand **Field guide & campaign settings** for creature tactics.
 
 **Bring food cargo for a permanent settlement.** Standard resupply delivers supplies. A base can go hungry while the ship has full food stores. A temporary FOB covers missing rations from its supplies.
 
 While you are on site, the Hive warns you at three minutes of food remaining at the current deficit, at ten supplies, and when either store runs out. After a shortage, the warnings reset when food covers more than four minutes or production catches up, and when supplies climb above 15.
+
+### Campaign difficulty
+
+Version 1.0.6 extends the Skitterling rendering optimization to Riftclaws, Hive Warriors, Spinecasters and Siege Behemoths. Matching body parts are drawn together by species. Each creature still moves, fights and takes damage independently. The same number of creatures arrives at the same time. Section 8 of `main.js` explains how the game draws individual poses, hides creatures in fog and aims each Spinecaster's quill.
+
+Open **Ctrl+Shift+H** to see the campaign's swarm size and creature bonuses. Each step doubles the mobile creatures in a group. Their health and attack damage rise by ten percentage points per step. The numbers below are for one scout wave.
+
+| Preset | Group size | HP and damage | Spores Skitterlings | Nest Skitterlings | Hive World Skitterlings | Riftclaws at every stage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Recruit | 1× | Base | 48 | 96 | 190 | 4 |
+| Veteran | 2× | +10% | 96 | 192 | 380 | 8 |
+| Ironclad | 4× | +20% | 192 | 384 | 760 | 16 |
+
+**One Broodmother remains the purge target.** Her stats stay the same. Her escorts and hatchlings scale, as do outpost guards, regular brood carriers, settlement attacks, post-clear packs, army groups and Skyreaver patrols. Spires, Hive Lances, Spore Arks, campaign timers and other wildlife keep their previous rules. Terrain can limit how many creatures fit. Large waves may slow the game.
+
+Use Recruit as the baseline for the counts, health and damage below. HP rounds to the nearest whole point. A Hive World outpost on Ironclad has one spire and 132 guards. A Skitterling has 12 HP and deals 1.2 base damage before armour. The final Hive Broodmother still has 12,000 HP.
+
+Dropnauts applies its own combat settings to soldiers and drones. Voraxis counts the built-in Ironclad damage bonus once. Recruit's army reductions, custom combat sliders and anti-air modifiers still apply. The preset determines swarm size even if you adjust a slider. Saves without a preset use base values. Cleared outposts stay cleared and previously rolled reinforcements keep their original size.
 
 ### Optional campaign settings
 
@@ -89,7 +115,7 @@ Wounded predators can eat living Skitterlings within 5 metres and in clear sight
 
 Broodmothers try to stay 20–30 metres from your squad. They approach slowly, reposition behind the swarm and bite in self-defence within 3 metres. They stay within 14 metres of their nest after first contact. Closing within 10 metres can trigger an early hatch once every six seconds, except at outposts.
 
-Two Hive Warriors can join the Hive Broodmother's final wave and screen her from attackers. Her defensive bite deals 32 base damage. Below half health she falls back toward the nest and hatches every four seconds. Below a quarter she hatches every two seconds. The 42-Skitterling cap still applies.
+Two, four or eight Hive Warriors can screen the Hive Broodmother on Recruit, Veteran or Ironclad. Her defensive bite deals 32 base damage. Below half health she falls back toward the nest and hatches every four seconds. Below a quarter she hatches every two seconds.
 
 On a Hive World, look for the **Hive Broodmother** in wave 9. She is 25% larger than an ordinary Broodmother and has a crown of five ivory spines with glowing amber markings. She starts with 12,000 HP and regenerates 30 HP per game second. The tracker and final wave alert identify her by name.
 
@@ -126,7 +152,7 @@ Spinecasters deal 6 base damage. Quills against the squad use torso damage with 
 
 Press **Ctrl+Shift+H** to see the destination and countdown. Drag the **Voraxis Hive** heading to move the tracker. It remembers its position when reopened during the same session and stays inside the game window when resized. Be in orbit above that planet when the Ark arrives. Destroy it or force it to flee to stop that delivery. If you withdraw, are forced to retreat, or miss the interception, a surviving Ark can seed the planet. Destroying a patrol leaves existing nests and ground creatures intact. An interception costs the Hive that delivery. Its next launch still has to wait for production.
 
-Skitterlings now deal 1 base damage and Riftclaws deal 9. Campaign waves keep their pack sizes and arrive twice as often as in 0.7.0.
+Skitterlings deal 1 base damage and Riftclaws deal 9. Each set of campaign waves opens with a scout rush whose size depends on the infestation stage.
 
 Galaxy Options shows Voraxis Hive alongside the extra powers. The 3, 4 and 5 buttons select base powers only. The Hive joins automatically at all three settings.
 
@@ -148,9 +174,11 @@ Skitterlings have 10 HP and arrive in packs of up to four. Riftclaws have 48 HP 
 | Independent air patrol at infected sites | Skyreaver |
 | Corpsman | Broodmother |
 
-At the start of a tactical army battle the Hive checks which species are present and sends one of each missing species if there is room nearby. Terrain can block placement. Reinforcements and hatchlings do not refill the opening group. Other factions can still send their own soldiers to the same battlefield. Strategic auto-resolution uses the game's company calculations.
+At the start of a tactical army battle the Hive checks which species are present and sends one, two or four of each missing species by difficulty if there is room nearby. Reinforcements and hatchlings do not refill the opening group. Every army brood carrier keeps the same clutch size because each difficulty step already doubles the carriers. Strategic auto-resolution uses the game's company calculations.
 
 ## Find and fight the Hive
+
+At stage 3, the Hive drives major powers out of military bases, invasion strongholds and staging camps. A withdrawn faction can leave an active stronghold behind in older saves. Loading the campaign now retires those bases too. Independent clans, player settlements, occupied FOBs and active missions keep their sites. Defeated bases grant no rewards or outpost progress. After liberation, major powers can establish new bases again.
 
 The first Ark approaches from deep space for 10 campaign minutes. Stopping it prevents the founding outbreak. Existing saves keep their colonies. Flights resume with their remaining travel time after loading. The war log records incoming Arks and outbreaks.
 
@@ -192,7 +220,7 @@ After the last clear, stay outdoors for the first wave or deploy at another outd
 
 The following times start when the fight unlocks and the squad is deployed outdoors. Squad deployment time pauses during native waves and extraction. Blocked spawn terrain may delay reinforcements.
 
-Each stage adds three waves. The warning shows the current wave and total. Times below count active deployment time. Surviving creatures can overlap with later waves.
+Each stage adds three waves. The warning shows the current wave and total. The table gives the standard assault schedule. On a fresh FOB the countdown includes the first five seconds of that schedule. Surviving creatures can overlap with later waves.
 
 | Stage | Outposts required | Waves | Broodmother arrival |
 | --- | ---: | ---: | ---: |
@@ -200,13 +228,13 @@ Each stage adds three waves. The warning shows the current wave and total. Times
 | Nest | 6 | 6 | 2 min 5 sec |
 | Hive World | 12 | 9 | 3 min 20 sec |
 
-Each set starts 75 seconds after the previous set. The first set begins at deployment.
+Each set starts 75 seconds after the previous set. At a fresh FOB the first scouts arrive at 10:00. The Hive Broodmother can arrive 3 minutes and 15 seconds later if the assault stays unlocked.
 
-* 5 seconds into the set, four Riftclaws arrive with up to 8, 16 or 24 Skitterlings depending on the stage.
+* At 5 seconds, four Riftclaws arrive with **48 Skitterlings at Spores, 96 at Nest or 190 on a Hive World**. The whole scout wave arrives at once across up to four approaches. Blocked terrain can reduce the count. On a Hive World this happens on waves 1, 4 and 7. The reinforcement slider affects settlement and post-clear packs only.
 * At 25 seconds, a Hive Warrior arrives with three Spinecasters and up to 4, 8 or 12 Skitterlings.
 * At 50 seconds, the earlier sets send a Hive Warrior, four Riftclaws and up to 8 or 12 Skitterlings. The final wave always starts with the objective Broodmother. A Siege Behemoth joins her where space permits. If terrain blocks the boss, the wave waits and retries.
 
-The usual hatch is up to ten Skitterlings every 6 seconds. A wounded Hive Broodmother hatches faster. Infestation hatches stop at 42 active Skitterlings.
+The objective Broodmother hatches up to 10, 20 or 40 Skitterlings every 6 seconds on Recruit, Veteran or Ironclad. A wounded Hive Broodmother hatches faster. She pauses hatching at 42, 84 or 168 active Skitterlings respectively. All of the scouts can fight together.
 
 Broodmothers have 35% armour and deal 20 base melee damage, or 32 for the crowned queen. Final bosses spawn with 650 HP at Spores, 900 HP at Nest and 12,000 HP on a Hive World. Bosses already in a saved fight keep their saved health. Regular army brood carriers on a Hive World still have 1,200 HP. Away from an infestation they have 650 HP. Army brood carriers use the regular bite and hatch up to ten Skitterlings every 6 seconds with a target, subject to the army cap.
 
@@ -222,6 +250,6 @@ Open `main.js` in a text editor. The numbered comments explain how the mod works
 
 - **Follow a flight.** Section 12 saves the origin, destination and time remaining. Follow the battle ID through the encounter ending to see why a patrol cannot deliver spores. Section 17 builds the living hull from mirrored shapes.
 - **Tune the campaign.** Look for sporesTime, nestTime and arkTime in main.js. Each uses campaign minutes. Section 12a explains why a new colony gets a full stage even if its Ark arrives during fast-forward.
-- **Tune a wave.** In section 1, change the first Skitterling count from 24 to 12. Section 5 scales that count for each campaign stage. On a fresh spore world, expect up to four instead of eight.
+- **Tune a wave.** In section 1, find `scoutCounts`. The first entry is a placeholder for stage zero. Change 48 to 32, reload the mod and start a new Spore assault. Look for 32 Skitterlings and four Riftclaws. Section 5 explains how they find separate tiles.
 - **Change the model.** In section 6, change the last palette color from `0xff922b` to `0x33ffcc`. Look for color slot 4 in section 7 to predict which parts change. The separate emissive color adds a warm glow.
 - **Trace a victory.** Start at `seed` in section 10. Follow `postRole`, `bossRole` and `faunaKilled`. The outbreak number and rebuild history keep old kills from counting twice. Follow `purge` back to section 11 to see how the previous owner gets the planet back.

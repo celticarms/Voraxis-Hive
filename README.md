@@ -2,9 +2,11 @@
 
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.1 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.1/Voraxis-Hive-1.0.1.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.6 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.6/Voraxis-Hive-1.0.6.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother.
+
+**Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Send feedback](https://github.com/celticarms/Voraxis-Hive/issues/new).
 
 ## Help update the models
 
@@ -18,7 +20,7 @@ Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, c
 
 **Manual installation**
 
-1. Close Dropnauts. Download `Voraxis-Hive-1.0.1.zip` from the link above. GitHub’s automatic source archives contain the full project.
+1. Close Dropnauts. Download `Voraxis-Hive-1.0.6.zip` from the link above. GitHub’s automatic source archives contain the full project.
 2. Extract the ZIP into `%APPDATA%\Dropnauts\mods`. Check that you have `%APPDATA%\Dropnauts\mods\local.voraxis\mod.json` with `main.js`, `registry.json` and `README.md` beside it.
 3. In **Mods**, enable **Voraxis Hive** and allow it to run code. Disable standalone **Riftclaw Brood** to avoid duplicate encounters. Select **Reload mods**.
 4. Load a campaign and press **Ctrl+Shift+H**. Drag the tracker by its heading. Open **Field guide & campaign settings** to adjust future reinforcement sizes or the time between infestation stages and Ark launches.
@@ -30,6 +32,13 @@ Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 
 **Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
 The first load doubles the time remaining on Spore, Nest and Ark production timers and halves the time remaining on outpost rebuilds. Each timer keeps its percentage of progress. For example, a rebuild with 20 minutes left out of 60 now has 10 left out of 30. This change happens once. Arks already in flight keep their arrival times.
+
+## What changed in 1.0.6
+
+- **Fortify before first contact.** A fresh FOB on an infested planet gets 10 campaign minutes to prepare, or 2 minutes 30 seconds at 4×. Founding a settlement keeps the remaining time. Orbital raids stay active.
+- **Difficulty changes the swarm.** Compared with Recruit, Veteran doubles mobile creature counts and adds 10% health and damage. Ironclad quadruples counts and adds 20%. The final Hive Broodmother remains a single target with unchanged stats.
+- **Large swarms render more efficiently.** Creatures share drawing work while keeping their own movement, attacks and health. The optimization keeps wave sizes intact.
+- **Hive Worlds drive out major factions.** Their military bases, staging camps and strongholds fall. Independent clans, player settlements, occupied FOBs and active missions keep their sites.
 
 ## Stop an outbreak
 
@@ -45,7 +54,7 @@ Each Ark has **1,700 hull** and three guns. It moves and turns more slowly than 
 
 At standard settings, the first expansion Ark can launch **7 campaign hours after the founding outbreak**. That’s **1 hour 45 minutes at 4×** without pauses. Spores last 60 minutes, the Nest lasts another 120, then the first Hive World starts 240 minutes of Ark production. After that the whole faction shares one launch every 240 campaign minutes, provided a route is available.
 
-| Stage | Duration | Outposts | Guards per outpost | Waves | Food output | Supply output |
+| Stage | Duration | Outposts | Guards on Recruit | Waves | Food output | Supply output |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Spores | 60 campaign minutes | 3 | 11 | 3 | 90% | 90% |
 | Nest | 120 more minutes | 6 | 22 | 6 | 75% | 75% |
@@ -74,7 +83,7 @@ Dropnauts asks for permission to run code because [main.js](local.voraxis/main.j
 
 This release targets Dropnauts `0.1.0+20261219.0438.0bd3b852` on Windows (module `C3iwc6_q`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-See [what we tested for 1.0.1](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
+See [what we tested for 1.0.6](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
 
 ```powershell
 node test-voraxis.mjs "C:\Program Files (x86)\Steam\steamapps\common\Dropnauts\resources\app.asar"
