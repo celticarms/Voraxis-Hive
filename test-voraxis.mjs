@@ -11,16 +11,21 @@ function source(prefix){
   return b.toString('utf8',i,i+v.size)
 }
 const s=source('boot-')
-// The bundler can rename the wildlife table on every game update.
-// Match its public export and check that it still contains wildDog.
-const wildlife=s.match(/([\w$]+) as za,/)[1]
+// Test the actual installed game. The mod guide does not expose a table
+// for wildlife, so the short names here must follow the target build.
+const wildlife=s.match(/([\w$]+) as zs,/)[1]
 assert(s.includes(wildlife+'={wildDog:') && s.includes('window.__sys[e.name]=e'))
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
 const species={wildDog:vm.runInNewContext('('+s.split(wildlife+'={wildDog:')[1].split(',wildBoar:')[0]+')')}
+// The Hive's private wave recipes use short names. At the boundary with
+// Dropnauts each species and its rig must share the same mod-qualified ID.
+const spId=id=>'local.voraxis:'+id
+const postKey='mod:local.voraxis:post'
+const hiveSpecies=['vxSkitter','vxClaw','vxSpine','vxGuard','vxSiege','vxMother','vxCore','vxSporePod','vxSkyreaver','vxLance']
 const code=source('fauna-life').split('web-shared-BlHqzAWE.js";')[1].split('export{')[0]
-const {World,attack}=vm.runInNewContext(code+';({World:Ht,attack:P})',{
-  B:species,Y:()=>()=>.5,W:String,J:T.V,rt:()=>true,tt:()=>false,g:{cap:30},Z:()=>1,
-  nt:{on:false},b:0,et:()=>0,st:()=>1,ct:()=>{},at:()=>{}
+const {World,attack}=vm.runInNewContext(code+';({World:Et,attack:I})',{
+  K:species,st:()=>()=>.5,nt:String,et:T.V,ot:()=>true,at:()=>false,w:{cap:30},Q:()=>1,
+  lt:{on:false},R:0,it:()=>0,rt:()=>1,ut:()=>{},dt:()=>{}
 })
 for(const [stage,min,max] of [[1,15,25],[2,30,45],[3,50,75]]){
  const totals={}
@@ -55,8 +60,8 @@ tick(9)
 assert.equal(list.length,0)
 tick(1)
 assert.equal(list.length,28)
-assert.equal(species.vxSkitter.damage,1)
-assert.equal(species.vxClaw.damage,9)
+assert.equal(species[spId('vxSkitter')].damage,1)
+assert.equal(species[spId('vxClaw')].damage,9)
 const ext={[sys.name]:sys.snapshot(game)}
 sys.siteLoaded(game,{ext})
 tick(26.5)
@@ -64,16 +69,16 @@ assert.equal(list.length,28)
 tick(1)
 assert.equal(list.length,44)
 const find=sp=>list.find(a=>a.sp===sp)
-const shooter=find('vxSpine')
+const shooter=find(spId('vxSpine'))
 tick(.1)
 assert(shooter.def.bite<2.6)
-find('vxGuard').alive=false
+find(spId('vxGuard')).alive=false
 tick(.1)
 assert.equal(shooter.def.bite,2.6)
 shooter.target=soldier
 game.fog={sightK:.65,seen:()=>true}
 assert.equal(shooter.def.reach,20.8)
-const distant={sp:'vxSpine',pos:{x:1,z:29}}
+const distant={sp:spId('vxSpine'),pos:{x:1,z:29}}
 soldier.damage(6,distant,game)
 assert.equal(hits,0)
 assert.equal(distant.lastShot,undefined)
@@ -86,7 +91,7 @@ game.fog.sightK=1
 assert.equal(shooter.def.reach,32)
 delete game.fog
 const isolated=new World(game)
-const gun=isolated.make('vxSpine',1,26,{role:'enc'})
+const gun=isolated.make(spId('vxSpine'),1,26,{role:'enc'})
 isolated.update(.25)
 assert.equal(hits,6)
 assert.equal(gun.lastShot,game.time)
@@ -99,13 +104,13 @@ assert.equal(hits,6)
 soldier.damage(0,gun,game,{zone:'head'})
 assert.equal(zone,'torso')
 assert.equal(shooter.def.reach,32)
-soldier.damage(0,find('vxClaw'),game,{zone:'head'})
+soldier.damage(0,find(spId('vxClaw')),game,{zone:'head'})
 assert.equal(zone,'head')
 assert.equal(hitAP,undefined)
 sys.liveRestore(game,sys.liveSnapshot(game))
 tick(35)
 assert.equal(list.length,46)
-const ram=find('vxSiege')
+const ram=find(spId('vxSiege'))
 assert.equal(ram.w.ap,14)
 soldier.damage(0,ram,game,{zone:'leg'})
 assert.equal(hitAP,14)
@@ -129,13 +134,17 @@ tick(1)
 assert.equal(list.length,57)
 tick(16)
 assert.equal(list.length,57)
-find('vxMother').alive=false
+find(spId('vxMother')).alive=false
 list[6].alive=false
 tick(16)
 assert.equal(list.length,57)
 assert.equal(wild.rigs.size,10)
-for(const sp of ['vxSporePod','vxSkyreaver','vxLance'])wild.W.make(sp,5,6,{role:'test'})
-list.push(wild.W.make('vxCore',5,6,{role:'test'}))
+for(const id of hiveSpecies){
+ assert(Object.hasOwn(species,spId(id))&&wild.rigs.has(spId(id)),id)
+ assert(!Object.hasOwn(species,id)&&!wild.rigs.has(id),id)
+}
+for(const sp of ['vxSporePod','vxSkyreaver','vxLance'].map(spId))wild.W.make(sp,5,6,{role:'test'})
+list.push(wild.W.make(spId('vxCore'),5,6,{role:'test'}))
 for(const [id,rig] of wild.rigs){
  const a=find(id),slot=rig.alloc()
  assert(!a.neutral)
@@ -144,7 +153,7 @@ for(const [id,rig] of wild.rigs){
  a.atk=.3
  a.target=soldier
  rig.put(slot,a,true)
- if(id==='vxSpine')assert(slot.dart.visible)
+ if(id===spId('vxSpine'))assert(slot.dart.visible)
  const peer=rig.alloc()
  const sample={...a,alive:true,hp:a.def.hp}
  rig.put(peer,sample,true)
@@ -167,17 +176,17 @@ for(const [id,rig] of wild.rigs){
 console.log('Passed wave, restore, aura, shooting, vehicle, charge, brood and model checks')
 
 import {campaignLayer,warnHive} from './local.voraxis/main.js'
-for(const token of ['aJa as $z','Du as Oa','ce as jP','flipWorld:OF','joinWar:qje','flipSystem:pP','worldHolder:jje','wardHeld:Ml'])assert(s.includes(token),token)
-assert(source('live-tables').includes('FACTIONS:U'))
-assert(source('wildlife-system').includes('Ft("faunaKilled",n,r||null,t)'))
+for(const token of ['Ghr as a0Q','Dd as OJ','ce as jR','flipWorld:vB','joinWar:gYe','flipSystem:oH','worldHolder:pYe','wardHeld:Il','jeo as gU'])assert(s.includes(token),token)
+assert(source('live-tables').includes('jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
+assert(source('wildlife-system').includes('Dt("faunaKilled",n,r||null,t)'))
 const key='local.voraxis:hive'
 const ce={lost:{},colonial:{name:'Colonial',short:'Col',col:'blue'},frontier:{}}
 const logs=[]
 const holder=p=>p.ward?.kind!=='none'&&p.ward?.faction||null
-const ctx={ce,woe:[],Q1:()=> 'local.voraxis',Da:(x,y)=>[x,y].sort().join('|'),Ml:holder,
-  jje:p=>holder(p)||p.held||null,bd:s=>s.owner,dse:()=>false,C_o:()=>1,
-  Sl:(c,k,msg)=>logs.push(msg),og:(c,id)=>c.war.members.includes(id),Uc:String,
-  h:String,we(){},w5o:()=>null,kd:()=>[],nl:()=>false}
+const ctx={ce,Lre:[],bp:()=> 'local.voraxis',Fa:(x,y)=>[x,y].sort().join('|'),Il:holder,
+  pYe:p=>holder(p)||p.held||null,Ed:s=>s.owner,Sae:()=>false,U$o:()=>1,
+  Dl:(c,k,msg)=>logs.push(msg),Og:(c,id)=>c.war.members.includes(id),qc:String,
+  h:String,xe(){},_Ao:()=>null,Id:()=>[],fl:()=>false}
 const fn=name=>{
   const start=s.indexOf('function '+name+'(')
   assert(start>=0,name)
@@ -186,7 +195,7 @@ const fn=name=>{
   do{depth+=Number(s[i]==='{')-Number(s[i]==='}');i++}while(depth)
   return s.slice(start,i)
 }
-vm.runInNewContext(['v5','Wje','Kje','qje','Du','OF','pP'].map(fn).join('\n'),ctx)
+vm.runInNewContext(['sv','hYe','yYe','gYe','Dd','vB','oH'].map(fn).join('\n'),ctx)
 const cls='local.voraxis:sporeArk'
 const mockSpace={start(c,faction,opts){
  assert.deepEqual(opts.fleet,[[cls,1]])
@@ -195,11 +204,12 @@ const mockSpace={start(c,faction,opts){
 }}
 let death,flip,ended
 const api={on(event,f){if(event==='encounterEnded')ended=f;else if(event==='systemFlipped')flip=f;else{assert.equal(event,'faunaKilled');death=f}},
- patchTable({table,add}){if(table==='ROSTERS'){assert(add[key].weights.runner);return};assert.equal(table,'FACTIONS');ctx.v5(key,add[key])},
+ patchTable({table,add}){if(table==='ROSTERS'){assert(add[key].weights.runner);return};assert.equal(table,'FACTIONS');ctx.sv(key,add[key])},
  registerSystem(o){sys=o;o.name='mod:local.voraxis:hive'},log:console.log}
 const ships={corvette:{}}
-const layer=campaignLayer(api,{UW:ships,jP:ce,Oa:ctx.Du,$z:{joinWar:ctx.qje,flipWorld:ctx.OF,
- flipSystem:ctx.pP,wardHeld:holder,worldHolder:ctx.jje,warNote:ctx.Sl}},T,()=>mockSpace)
+const campaignWar={joinWar:ctx.gYe,flipWorld:ctx.vB,flipSystem:ctx.oH,
+ wardHeld:holder,worldHolder:ctx.pYe,warNote:ctx.Dl}
+const layer=campaignLayer(api,{UW:ships,jP:ce,Oa:ctx.Dd,a0Q:campaignWar},T,()=>mockSpace)
 install(api,species,T,()=>wild,()=>[],layer)
 const arkShip=ships[cls]
 assert.deepEqual([arkShip.hp,arkShip.speed,arkShip.turn,arkShip.pref],[1700,30,.2,540])
@@ -211,6 +221,30 @@ let c={factions:{},time:0,systems:[system(planet('home',{start:true})),system(pl
  system(planet('out',{sites:[{mode:'outpost'},{mode:'mission'}]})),system(planet('isolated'))],
  lanes:[['A','B'],['B','home'],['A','out']],war:{members:['colonial','frontier'],player:[],rel:{},armies:[],occ:{},flips:0}}
 const hives=()=>c.factions[key].brood.worlds
+{
+ // A mid-battle save contains both the live fight and planet snapshots.
+ // Migrating only the current fight would leave an old garrison broken on
+ // the next landing. Check both shapes, including the original v1 field.
+ const trial=structuredClone(c),p=trial.systems[1].planets[0]
+ const wildlife=id=>({v:2,groups:[{kind:'pack',sp:id('vxClaw')}],
+   animals:[...hiveSpecies.map((sp,i)=>({sp:id(sp),hp:42+i,role:'vxPost-1-1-0-'+i,g:0})),
+     {sp:'wildDog'},{sp:'another.mod:vxMother'},{sp:spId('vxMother')}]})
+ const bare=id=>id
+ const live={site:p.sites[0].id,ext:{wildlife:wildlife(bare)}}
+ const post={id:'A-vxpost-1',mode:'fob',vxPost:1,state:{ext:{wildlife:wildlife(bare)}}}
+ const v1={v:1,animals:[{kind:'vxSkitter',hp:3},{kind:'wildDog'}]}
+ p.sites.push(post,{id:'A2',state:{ext:{wildlife:v1}}})
+ for(let load=0;load<2;load++){
+   sys.restoreGame(trial,{live})
+   assert.deepEqual(live.ext.wildlife,wildlife(spId))
+   assert.deepEqual(post.state.ext.wildlife,wildlife(spId))
+   assert.deepEqual(v1.animals,[{kind:spId('vxSkitter'),hp:3},{kind:'wildDog'}])
+   assert.equal(post.id,'A-vxpost-1')
+   assert.equal(post[postKey],1)
+   assert(!Object.hasOwn(post,'vxPost'))
+ }
+ console.log('Live and inactive wildlife, v1 species, stable outpost IDs and repeat migration passed')
+}
 {
  const p=planet('Eldeth'),h={worlds:{Eldeth:{stage:3}}}
  const campaign={ship:{planet:p.id},systems:[system(p)],factions:{[key]:{brood:h}}}
@@ -239,11 +273,11 @@ const hives=()=>c.factions[key].brood.worlds
 {
  // Use the installed drone controller and strike craft damage functions.
  // Stand in for the terrain, sounds and props so no GPU is needed here.
- const sim={ue:T.V,ut:T.J,lGs:null,St:{},Is:()=>0,Tt:()=>new T.J(),on:{hSmg:{burst:3}},
-   jxt:{raiderQuad:{weapon:'hSmg'}},we:()=>{},POn:()=>true,
-   ai:(hook,...args)=>sys[hook](...args)||[]}
- const spawn=vm.runInNewContext('let rGs=1;'+s.slice(s.indexOf('class iGs{'),s.indexOf('const lGs=new'))+
-   fn('dGs')+fn('b8')+fn('_We')+';dGs',sim)
+ const sim={de:T.V,ft:T.J,Beo:null,Tt:{},Ds:()=>0,$t:()=>new T.J(),ln:{hSmg:{burst:3}},
+   i8t:{raiderQuad:{weapon:'hSmg'}},xe:()=>{},wDn:()=>true,
+   fi:(hook,...args)=>sys[hook](...args)||[]}
+ const spawn=vm.runInNewContext('let Feo=1;'+s.slice(s.indexOf('class Heo{'),s.indexOf('const Beo=new'))+
+   fn('jeo')+fn('h8')+fn('$Ke')+';jeo',sim)
  install(api,species,T,()=>wild,()=>[],layer,spawn)
  const planetA=planet('aa'),site=planetA.sites[0]
  const colony={stage:1,serial:3,cleared:[]}
@@ -256,11 +290,11 @@ const hives=()=>c.factions[key].brood.worlds
  sys.siteLoaded(game,null)
  const craft={pos:{x:70,y:15,z:70},hp:200,maxHp:200,aaT:0,st:{aa:1,armour:4}}
  tick(.1)
- assert.deepEqual(Array.from(list,a=>a.sp),['vxSporePod'])
+ assert.deepEqual(Array.from(list,a=>a.sp),[spId('vxSporePod')])
  const first=game.drones.length
  assert(first>=1&&first<=2)
  const flyer=game.drones[0]
- assert.equal(flyer.sp,'vxSkyreaver')
+ assert.equal(flyer.sp,spId('vxSkyreaver'))
  flyer.hp=70
  list[0].hp=100
  tick(2)
@@ -288,7 +322,7 @@ const hives=()=>c.factions[key].brood.worlds
  game.ship.state='landed'
  assert(!sys.airThreats(game,{...craft,isKestrel:true}))
  game.ship.state='inbound'
- sim.b8(game,craft,.5)
+ sim.h8(game,craft,.5)
  assert.equal(craft.hp,200-10-7*count-30)
  assert.equal(sys.airThreats(game,craft).length,0)
  const wingman={...craft,pos:{x:71,y:15,z:70}}
@@ -316,7 +350,7 @@ const hives=()=>c.factions[key].brood.worlds
  tick(.1)
  assert.equal(sys.airThreats(game,craft).length,count+2)
  const hunter=game.drones.find(a=>a.alive)
- const snack=wild.W.make('vxSkitter',hunter.pos.x,hunter.pos.z,{role:'enc'})
+ const snack=wild.W.make(spId('vxSkitter'),hunter.pos.x,hunter.pos.z,{role:'enc'})
  list.push(snack)
  hunter.hp=10
  tick(1)
@@ -337,18 +371,18 @@ const hives=()=>c.factions[key].brood.worlds
 // staffing. A five-food greenhouse and two soldiers eating half a unit
 // each should add four supplies per minute before the Hive arrives.
 {
- const methods=s.slice(s.indexOf('get foodRate(){return Ibe'),s.indexOf('updateFoodPile(t=!1)'))
+ const methods=s.slice(s.indexOf('get foodRate(){return Oq'),s.indexOf('updateFoodPile(t=!1)'))
  const ration=s.slice(s.indexOf('updateRations(t){'),s.indexOf('updateColony(t){'))
- const table=s.match(/_Xt=({camp:[^}]+})/)[1]
- const engine={yE:()=>1,Wz:()=>1,Dl:()=>1,GLe:()=>1,Ir:{},vu:r=>r.def.food,
-   wfo:()=>false,Qyn:()=>0,qhn:.5,q8:e=>e.hold??={t:0}}
+ const table=s.match(/ion=({camp:[^}]+})/)[1]
+ const engine={jL:()=>1,K$:()=>1,Yl:()=>1,Oge:()=>1,Qa:{},lr:r=>r.def.food,
+   qwo:()=>false,hxn:()=>0,jbn:.5,K8:e=>e.hold??={t:0}}
  const {Base,run}=vm.runInNewContext(`
-  const _Xt=${table}
-  class Ibe{${methods} ${ration} get prodBonus(){return 2}}
-  ${fn('Nje')}
-  ${fn('VDn')}
-  ${fn('u_o').split('const m=d.some')[0]}}
-  ;({Base:Ibe,run:VDn})`,engine)
+  const ion=${table}
+  class Oq{${methods} ${ration} get prodBonus(){return 2}}
+  ${fn('lYe')}
+  ${fn('aKn')}
+  ${fn('c$o').split('const m=d.some')[0]}}
+  ;({Base:Oq,run:aKn})`,engine)
  const base=id=>({id,mode:'fob',status:'active',state:{supply:20,structures:[
    {kind:'greenhouse',built:true,def:{food:5}},{kind:'garden',built:true,wrecked:true,def:{food:2}},
    {kind:'farmField',built:false,def:{food:3}}]}})
@@ -372,12 +406,12 @@ const hives=()=>c.factions[key].brood.worlds
    worlds[p.id]={stage:3}
    active.fob.game=active
    sys.siteLoaded(active,null)
-   Object.assign(engine,{bLn:()=>22,aCn:()=>0,fb:()=>648})
-   vm.runInNewContext(fn('FMt'),engine)
-   const land=vm.runInNewContext([fn('PGn'),fn('FGn'),fn('Eke'),fn('v2e'),
-     '(g,t,n)=>{PGn(g.campaign,"food",-n);return v2e(g,t,{food:n})}'].join('\n'),
-     {PF:()=>['food'],eS:(m,k)=>m[k],_3:Math.floor,fb:()=>648,
-      Rke:t=>t.colony,EUe:(m,k,n)=>m[k]=n,N2:m=>m.food>0})
+   Object.assign(engine,{nFn:()=>22,nOt:()=>0,Fb:()=>648})
+   vm.runInNewContext(fn('hAt'),engine)
+   const land=vm.runInNewContext([fn('XJn'),fn('QJn'),fn('PMe'),fn('_5e'),
+     '(g,t,n)=>{XJn(g.campaign,"food",-n);return _5e(g,t,{food:n})}'].join('\n'),
+     {$B:()=>['food'],nT:(m,k)=>m[k],bM:Math.floor,Fb:()=>648,
+      NMe:t=>t.colony,_Pe:(m,k,n)=>m[k]=n,pw:m=>m.food>0})
    const minute=()=>{active._ratT=0;update.call(active,60)}
    for(let i=0;i<3;i++)minute()
    assert.equal(colony.food,0)
@@ -395,15 +429,23 @@ const hives=()=>c.factions[key].brood.worlds
    // production so the governor cannot spend the result on construction.
    // Include the site's scheduling loop. It decides which settlements
    // have a live FOB, which are skipped, and when rates must be restored.
-   const offsite=fn('__o').split('if(e.occupied||(v+=gmo')[0]
+   const offsite=fn('v$o').split('if(e.occupied||(u&&!u.liveN')[0]
    assert(offsite.endsWith(';'))
-   let rates
-   const simulate=vm.runInNewContext(fn('m_o')+';'+fn('VDn')+';'+offsite+'t.stock=v} ;m_o',{
-     NMe:new WeakMap(),p_o:0,
-     CSt:()=>false,YDn:(campaign,sys,p)=>({campaign,p}),tl:e=>e.colony,uK:()=>0,
-     N$:()=>null,Yp:()=>1,GLe:()=>1,w_o:()=>({}),Mfo:()=>({food:18*rates.foodRate,supply:6*rates.supplyRate,stockCap:500}),
-     yE:()=>1,wg:()=>({prod:1}),CD:()=>1,Dl:()=>1,Wz:()=>1,Mie:()=>({supply:1}),
-     No:()=>null,BA:()=>false,Lm:()=>{},Qyn:i=>i.herd.n,bLn:()=>0,FMt:engine.FMt})
+   let rates,failDuringProduction=false
+   function production(){
+     if(failDuringProduction)throw Error('deferred production failure')
+     return {food:18*rates.foodRate,supply:6*rates.supplyRate,stockCap:500}
+   }
+   // Small frame steps queue the work, then run a separate loop after
+   // skipSite has already been checked for the last site in the galaxy.
+   // Keep both branches of the game's scheduler and its frame budget.
+   const scheduler=s.slice(s.indexOf('const JTe=new WeakMap;let f$o='),s.indexOf(',tKn=new WeakMap,nKn='))+
+     ';'+s.slice(s.indexOf('const Frt=e=>kae.BASE'),s.indexOf('function y$o('))
+   const simulate=vm.runInNewContext([scheduler,fn('aKn'),fn('aRt'),offsite+'t.stock=S}', 'm$o'].join(';'),{
+     bo:()=>true,B7t:()=>false,rKn:(campaign,sys,p)=>({campaign,p}),ul:e=>e.colony,E8:()=>0,
+     hY:()=>null,Sp:()=>1,Oge:()=>1,Hwo:()=>null,_$o:()=>({}),Ywo:production,
+     jL:()=>1,j5:()=>({prod:1}),kP:()=>1,Yl:()=>1,K$:()=>1,jce:()=>({supply:1}),
+     Do:()=>null,JO:()=>false,n1:()=>{},hxn:i=>i.herd.n,nFn:()=>0,hAt:engine.hAt,Fb:engine.Fb})
    const make=id=>({id,mode:'outpost',outpost:{stock:100,baseRate:4},colony:{food:50,pop:5,herd:{n:2}}})
    const remote=make('distant'),live=make('here'),skip=make('skipped'),normal=make('healthy')
    const original=globalThis.__director
@@ -412,17 +454,26 @@ const hives=()=>c.factions[key].brood.worlds
    globalThis.window={__sys:{difficultyEcon:{campaignUpdate:c=>{rates=c.difficulty}}}}
    const director=globalThis.__director={campaign:simCampaign,
      sitesOpt:()=>({here:live,hereFob:{},skipSite:site=>site===skip}),
-     campaignBlock(fail){
-       const options=this.sitesOpt()
+     campaignBlock(dt=60,fail=false){
+       const options=this.sitesOpt(dt,1)
        if(fail){options.skipSite(remote);throw Error('test failure')}
-       simulate(simCampaign,60,options)
+       simulate(simCampaign,dt,options)
      }}
    sys.siteLoaded(active,null)
    const herd=remote.colony.herd
-   assert.throws(()=>director.campaignBlock(true),/test failure/)
-   assert.equal(rates,simCampaign.difficulty)
-   assert.equal(remote.colony.herd,herd)
-   assert.equal(remote.outpost.baseRate,4)
+   const fields=[live,skip,remote,normal].map(site=>[site,Object.getOwnPropertyDescriptor(site,'outpost')])
+   function restored(){
+     assert.equal(rates,simCampaign.difficulty)
+     assert.equal(remote.colony.herd,herd)
+     for(const [site,field] of fields){
+       assert.deepEqual(Object.getOwnPropertyDescriptor(site,'outpost'),field,site.id+' must own a data property after the pass')
+       assert.equal(site.outpost,field.value)
+       assert.equal(site.outpost.baseRate,4)
+     }
+     for(const site of [live,skip])assert.deepEqual([site.colony.food,site.outpost.stock],[50,100])
+   }
+   assert.throws(()=>director.campaignBlock(60,true),/test failure/)
+   restored()
    let count=0
    for(const [stage,food,supply] of [[1,18,9],[2,15,7.5],[3,5,5],[3,5,5],[0,20,10]]){
      if(stage)worlds[p.id]={stage}
@@ -433,14 +484,49 @@ const hives=()=>c.factions[key].brood.worlds
      director.campaignBlock()
      assert.equal(remote.colony.food,start[0]+food)
      assert.equal(remote.outpost.stock,start[1]+supply)
-     assert.equal(remote.colony.herd,herd)
-     assert.equal(remote.outpost.baseRate,4)
-     assert.equal(rates,simCampaign.difficulty)
+     restored()
      count++
      assert.equal(normal.colony.food,50+20*count)
      assert.equal(normal.outpost.stock,100+10*count)
-     for(const site of [live,skip])assert.deepEqual([site.colony.food,site.outpost.stock],[50,100])
    }
+   // Small frames process the oldest waiting site first. A one-second
+   // backlog may fit only the first site. A three-second backlog must run
+   // both sites, even when the first used up the normal per-frame budget.
+   worlds[p.id]={stage:3}
+   const amounts=site=>[site.colony.food,site.outpost.stock]
+   function checkYield(site,start,seconds,expected){
+     const delta=amounts(site).map((n,i)=>n-start[i])
+     for(const [i,value] of delta.entries())assert(Math.abs(value-expected[i]*seconds/60)<1e-8,
+       site.id+' deferred '+['food','supply'][i]+' rate of '+value*60/seconds+' should equal '+expected[i])
+     assert.equal(site.outpost.simT,0)
+   }
+   const start=amounts(remote),cleanStart=amounts(normal)
+   for(let i=0;i<4;i++){director.campaignBlock(.25);restored()}
+   checkYield(remote,start,1,[5,5])
+   assert.deepEqual(amounts(normal),cleanStart)
+   director.campaignBlock(.25)
+   restored()
+   checkYield(normal,cleanStart,1.25,[20,10])
+   for(const [stage,food,supply] of [[1,18,9],[2,15,7.5],[3,5,5],[0,20,10]]){
+     if(stage)worlds[p.id]={stage}
+     else delete worlds[p.id]
+     for(const [a,b] of [[3.25,3],[3,3.25]]){
+       remote.outpost.simT=a-.25
+       normal.outpost.simT=b-.25
+       const one=amounts(remote),two=amounts(normal)
+       director.campaignBlock(.25)
+       restored()
+       checkYield(remote,one,a,[food,supply])
+       checkYield(normal,two,b,[20,10])
+     }
+   }
+   worlds[p.id]={stage:3}
+   remote.outpost.simT=.75
+   failDuringProduction=true
+   assert.throws(()=>director.campaignBlock(.25),/deferred production failure/)
+   restored()
+   failDuringProduction=false
+   console.log('Deferred settlement production, both queue orders, purge and property restoration after errors passed')
    delete globalThis.window
    globalThis.__director=original
    console.log('Off-site settlements: all stages, 20/10 to 5/5, herd, deliveries, skip, exceptions and purge passed')
@@ -473,7 +559,7 @@ const hives=()=>c.factions[key].brood.worlds
    assert.equal(opt.hold.ration,.5)
    away.state.supply=clean.state.supply=20
  }
- const bodies=['vxSkitter','vxSpine','vxGuard','vxClaw','vxSiege','vxMother','vxCore'].map(sp=>({sp}))
+ const bodies=['vxSkitter','vxSpine','vxGuard','vxClaw','vxSiege','vxMother','vxCore'].map(spId).map(sp=>({sp}))
  bodies.push({faction:key},{ident:{culture:'voraxis'}},{faction:'other'})
  const vat={kind:'soylentMachine',built:true}
  g.units=bodies.map((body,i)=>({order:{type:'colonyBurial',body,vat:i%2?undefined:vat,bury:2}}))
@@ -486,10 +572,10 @@ const hives=()=>c.factions[key].brood.worlds
  const colonyCode=source('colony-system')
  const noop=()=>{}
  const burial=vm.runInNewContext('const ct={};'+
-   colonyCode.slice(colonyCode.indexOf('const En={SPOILS:'),colonyCode.indexOf('const In=t=>Ye'))+
+   colonyCode.slice(colonyCode.indexOf('const Ln={SPOILS:'),colonyCode.indexOf('const On=t=>Qe'))+
    colonyCode.slice(colonyCode.indexOf('ct.colonyBurial='),colonyCode.indexOf(';const E={HP:.7'))+
-   ';ct.colonyBurial',{Hn:noop,Pn:()=>null,it:()=>false,pt:()=>({}),gt:()=>true,O:noop,
-     P:noop,St:noop,bo:noop,Ks:noop,Ys:()=>({y:0}),uo:noop,p:noop})
+   ';ct.colonyBurial',{Bn:noop,Hn:()=>null,it:()=>false,pt:()=>({}),gt:()=>true,O:noop,
+     P:noop,St:noop,bo:noop,Zs:noop,Qs:()=>({y:0}),uo:noop,p:noop})
  const sim={fob:{colony:{},structures:[vat],supply:0},squad:[],enemies:[],corpses:[...bodies],alert:noop}
  for(const u of g.units){
    u.order.loaded=true
@@ -530,15 +616,17 @@ advance(599)
 assert.deepEqual(Object.keys(hives()),[])
 advance(1)
 assert.deepEqual(Object.keys(hives()),['A'])
-const freshPosts=c.systems[1].planets[0].sites.filter(s=>s.vxPost)
+const freshPosts=c.systems[1].planets[0].sites.filter(s=>s[postKey])
 assert.equal(freshPosts.length,3)
+assert.deepEqual(freshPosts.map(s=>s.id),['A-vxpost-1','A-vxpost-2','A-vxpost-3'])
+assert(freshPosts.every(s=>!Object.hasOwn(s,'vxPost')))
 freshPosts[0].status='active'
 advance(60*60-1)
 assert.equal(hives().A.stage,1)
 freshPosts[0].status='unknown'
 advance(1)
 assert.equal(hives().A.stage,2)
-assert.equal(c.systems[1].planets[0].sites.filter(s=>s.vxPost).length,6)
+assert.equal(c.systems[1].planets[0].sites.filter(s=>s[postKey]).length,6)
 advance(120*60-1)
 assert.equal(hives().A.stage,2)
 c=JSON.parse(JSON.stringify(c))
@@ -675,9 +763,9 @@ game.campaign=c
  const ward={squad:[patient],time:50,medbay:[],campaign:trial,ship:{state:'landed'}}
  const brood=trial.factions[key].brood
  patient.damage(3,{faction:'colonial'},ward)
- patient.damage(0,{sp:'vxClaw'},ward)
+ patient.damage(0,{sp:spId('vxClaw')},ward)
  assert(!brood.infections)
- patient.damage(2,{sp:'vxSkitter'},ward)
+ patient.damage(2,{sp:spId('vxSkitter')},ward)
  patient.damage(1,{faction:key},ward)
  assert.equal(Object.keys(brood.infections).length,1)
  patient.extracted=true
@@ -718,7 +806,7 @@ game.campaign=c
 }
 function enter(i,n){
  game.planet=c.systems[i].planets[0]
- game.site=n?game.planet.sites.find(x=>x.vxPost===n):game.planet.sites[0]
+ game.site=n?game.planet.sites.find(x=>x[postKey]===n):game.planet.sites[0]
  assert(game.site)
  list.length=0
  sys.siteLoaded(game,null)
@@ -729,10 +817,10 @@ function clearSite(i,n){
  const stage=hives()[game.planet.id].stage
  const size=1+11*stage
  assert.equal(list.length,size)
- assert.deepEqual(['vxCore','vxSkitter','vxClaw','vxGuard','vxSpine','vxSiege','vxMother'].map(sp=>list.filter(x=>x.sp===sp).length),
+ assert.deepEqual(['vxCore','vxSkitter','vxClaw','vxGuard','vxSpine','vxSiege','vxMother'].map(spId).map(sp=>list.filter(x=>x.sp===sp).length),
    [1,7*stage-2,2*stage,stage,stage,1,1])
- assert.equal(find('vxSiege').maxHp,[0,200,400,800][stage])
- const sentry=find('vxMother')
+ assert.equal(find(spId('vxSiege')).maxHp,[0,200,400,800][stage])
+ const sentry=find(spId('vxMother'))
  assert.equal(sentry.def.name,'Broodmother')
  assert(!sentry.vxCrowned)
  assert.equal(sentry.maxHp,[0,120,180,240][stage])
@@ -741,7 +829,7 @@ function clearSite(i,n){
  tick(20)
  assert.equal(sentry.hp,37+sentry.maxHp*.2)
  assert.equal(list.length,size)
- const core=find('vxCore')
+ const core=find(spId('vxCore'))
  assert(core)
  const a=hives()[game.planet.id],before=a.cleared.length
  for(const guard of list.slice(1)){
@@ -751,7 +839,7 @@ function clearSite(i,n){
  tick(400)
  assert.equal(a.cleared.length,before)
  assert.equal(list.length,size)
- assert(!list.some(a=>a.alive&&a.sp==='vxMother'))
+ assert(!list.some(a=>a.alive&&a.sp===spId('vxMother')))
  assert.equal(hives()[game.planet.id],a)
  core.alive=false
  death(core,soldier,game)
@@ -773,15 +861,15 @@ function visit(i){
  for(const [index,due] of times.entries()){
    tick(due-elapsed-1)
    assert.equal(sys.snapshot(game).wave,index)
-   assert(!find('vxMother'))
-   assert(!find('vxSiege'))
+   assert(!find(spId('vxMother')))
+   assert(!find(spId('vxSiege')))
    const before=list.length
    if(index===times.length-1){
      // Simulate a site where an escort would fit but the queen cannot
      // spawn. No false final announcement or orphaned escort is allowed.
      const spawn=wild.W.spawnAround,prior=alerts.length
      wild.W.spawnAround=function(sp,...args){
-       return sp==='vxMother'?[]:spawn.call(this,sp,...args)
+       return sp===spId('vxMother')?[]:spawn.call(this,sp,...args)
      }
      try{tick(1)}finally{wild.W.spawnAround=spawn}
      assert.equal(sys.snapshot(game).wave,index)
@@ -791,9 +879,9 @@ function visit(i){
      tick(2.5)
      const name=stage===3?'Hive Broodmother':'Broodmother'
      assert(alerts.at(-1).includes('Kill the '+name))
-     const queen=find('vxMother'),rig=wild.rigs.get('vxMother'),slot=rig.alloc()
+     const queen=find(spId('vxMother')),rig=wild.rigs.get(spId('vxMother')),slot=rig.alloc()
      assert.equal(queen.def.name,name)
-     assert.equal(species.vxMother.name,'Broodmother')
+     assert.equal(species[spId('vxMother')].name,'Broodmother')
      rig.put(slot,queen,true)
      assert.equal(slot.crest.visible,stage===3)
      const scale=slot.root.scale.x
@@ -805,13 +893,13 @@ function visit(i){
    assert(list.length>before)
    assert.equal(sys.snapshot(game).wave,index+1)
    assert(alerts.at(-1).includes('Wave '+(index+1)+'/'+times.length))
-   if(index===1)assert(find('vxGuard'))
+   if(index===1)assert(find(spId('vxGuard')))
    elapsed=due
    sys.liveRestore(game,JSON.parse(JSON.stringify(sys.liveSnapshot(game))))
  }
- assert.equal(list.filter(a=>a.sp==='vxMother').length,1)
- assert.equal(list.filter(a=>a.sp==='vxSiege').length,1)
- assert.equal(find('vxSiege').maxHp,[0,200,400,800][stage])
+ assert.equal(list.filter(a=>a.sp===spId('vxMother')).length,1)
+ assert.equal(list.filter(a=>a.sp===spId('vxSiege')).length,1)
+ assert.equal(find(spId('vxSiege')).maxHp,[0,200,400,800][stage])
  assert.equal(new Set(list.map(a=>a.sp)).size,6)
  delete game.alert
 }
@@ -820,15 +908,15 @@ assert.equal(list.length,0)
 enter(1)
 tick(1000)
 assert.equal(list.length,0)
-death({sp:'vxMother',vxSerial:hives().A.serial,role:'vx'+hives().A.serial},soldier,game)
+death({sp:spId('vxMother'),vxSerial:hives().A.serial,role:'vx'+hives().A.serial},soldier,game)
 assert(hives().A)
-assert.equal(game.planet.sites.filter(x=>x.vxPost).length,12)
+assert.equal(game.planet.sites.filter(x=>x[postKey]).length,12)
 // An older save may still have a Skitterling in the slot now occupied
 // by the garrison mother. Its death must count once and stay counted.
 enter(1,12)
 tick(5)
-const oldGuard=find('vxMother')
-oldGuard.sp='vxSkitter'
+const oldGuard=find(spId('vxMother'))
+oldGuard.sp=spId('vxSkitter')
 oldGuard.alive=false
 death(oldGuard,soldier,game)
 death(oldGuard,soldier,game)
@@ -836,7 +924,7 @@ assert.deepEqual(hives().A.losses[12],[6])
 enter(1,12)
 tick(5)
 assert.equal(list.length,33)
-assert(!find('vxMother'))
+assert(!find(spId('vxMother')))
 delete hives().A.losses[12]
 const stale=clearSite(1,1)
 {
@@ -849,7 +937,7 @@ const stale=clearSite(1,1)
  const relief=list.filter(a=>a.alive)
  assert(relief.length>=50&&relief.length<=75)
  assert(relief.every(a=>a.role==='enc'&&!a.vxCrowned))
- for(const sp of ['vxSkitter','vxClaw','vxSpine','vxGuard'])assert(relief.some(a=>a.sp===sp))
+ for(const sp of ['vxSkitter','vxClaw','vxSpine','vxGuard'].map(spId))assert(relief.some(a=>a.sp===sp))
  assert(relief.some(a=>Math.hypot(a.pos.x-relief[0].pos.x,a.pos.z-relief[0].pos.z)>45))
  game.extracting=false
  for(const a of relief){a.alive=false;death(a,soldier,game)}
@@ -876,7 +964,7 @@ const stale=clearSite(1,1)
  assert.deepEqual(sys.snapshot(game).pendingRelief,pending)
  sys.liveRestore(game,JSON.parse(JSON.stringify(sys.liveSnapshot(game))))
  tick(3)
- const mother=list.find(a=>a.alive&&a.sp==='vxMother')
+ const mother=list.find(a=>a.alive&&a.sp===spId('vxMother'))
  assert(mother&&!mother.vxCrowned&&mother.role==='enc')
  assert.equal(list.filter(a=>a.alive).length,pending.size)
  mother.alive=false
@@ -968,30 +1056,30 @@ for(const [stage,hp] of [[1,650],[2,900],[3,12000]]){
  }
  assert.equal(hives().A.cleared.length,total)
  visit(1)
- assert.equal(find('vxMother').hp,hp)
- assert.equal(find('vxMother').maxHp,hp)
- assert.equal(species.vxMother.hp,650)
+ assert.equal(find(spId('vxMother')).hp,hp)
+ assert.equal(find(spId('vxMother')).maxHp,hp)
+ assert.equal(species[spId('vxMother')].hp,650)
 }
 // A missing boss gets one replacement. Earlier waves stay completed.
-find('vxMother').alive=false
+find(spId('vxMother')).alive=false
 tick(.1)
 tick(6.5)
-assert(!list.some(a=>a.sp==='vxMother'&&a.alive))
+assert(!list.some(a=>a.sp===spId('vxMother')&&a.alive))
 tick(1)
-assert.equal(list.filter(a=>a.sp==='vxMother'&&a.alive).length,1)
-assert.equal(list.filter(a=>a.sp==='vxSiege').length,1)
+assert.equal(list.filter(a=>a.sp===spId('vxMother')&&a.alive).length,1)
+assert.equal(list.filter(a=>a.sp===spId('vxSiege')).length,1)
 // Older saves already at the boss keep that objective.
 sys.liveRestore(game,{serial:hives().A.serial,gate:hives().A.gate,elapsed:100,wave:3,motherMax:1200})
 tick(400)
 assert.equal(sys.snapshot(game).wave,3)
-assert.equal(list.find(a=>a.sp==='vxMother'&&a.alive).maxHp,1200)
-assert.equal(list.filter(a=>a.sp==='vxMother'&&a.alive).length,1)
+assert.equal(list.find(a=>a.sp===spId('vxMother')&&a.alive).maxHp,1200)
+assert.equal(list.filter(a=>a.sp===spId('vxMother')&&a.alive).length,1)
 console.log('3/6/9 waves, countdowns, reloads, boss recovery and stage health passed')
 for(let n=1;n<=12;n++)clearSite(2,n)
 for(const i of [2,1]){
  visit(i)
- assert(find('vxSiege'))
- const queen=find('vxMother')
+ assert(find(spId('vxSiege')))
+ const queen=find(spId('vxMother'))
  assert.equal(queen.hp,12000)
  assert.equal(queen.maxHp,12000)
  assert.equal(queen.def.armour,.35)
@@ -1000,11 +1088,11 @@ for(const i of [2,1]){
  queen.maxHp=650
  // Keep the reload check independent of the meal test below. Outpost
  // guards must survive even if they are standing beside a wounded queen.
- for(const a of list)if(a.sp==='vxSkitter')a.role='vxPost-1'
+ for(const a of list)if(a.sp===spId('vxSkitter'))a.role='vxPost-1'
  sys.liveRestore(game,sys.liveSnapshot(game))
  delete queen.vxSerial
  delete queen.vxCrowned
- queen.def=species.vxMother
+ queen.def=species[spId('vxMother')]
  tick(.1)
  assert.equal(queen.def.name,'Hive Broodmother')
  assert(queen.vxCrowned)
@@ -1020,12 +1108,12 @@ for(const i of [2,1]){
  queen.hp=4310
  approach(25)
  assert.equal(queen.state,'home')
- assert(list.some(a=>a.sp==='vxGuard'&&a.state==='home'))
+ assert(list.some(a=>a.sp===spId('vxGuard')&&a.state==='home'))
  approach(8)
  assert.equal(queen.state,'home')
  assert(queen.tx<queen.pos.x)
  assert.equal(sys.snapshot(game).hatch,4)
- assert(list.some(a=>a.sp==='vxGuard'&&a.target===soldier))
+ assert(list.some(a=>a.sp===spId('vxGuard')&&a.target===soldier))
  // Stay below 25% after the approach tick restores 3 HP.
  queen.hp=2980
  queen.bite=0
@@ -1038,8 +1126,8 @@ for(const i of [2,1]){
  assert.equal(queen.state,'home')
  assert.equal(queen.target,null)
  // Use the real wildlife damage function. Only the particles are stubbed.
- for(const a of list)if(a.sp==='vxSkitter')a.role='vxPost-1'
- const meals=list.filter(a=>a.sp==='vxSkitter'&&a.alive).slice(0,4)
+ for(const a of list)if(a.sp===spId('vxSkitter'))a.role='vxPost-1'
+ const meals=list.filter(a=>a.sp===spId('vxSkitter')&&a.alive).slice(0,4)
  assert.equal(meals.length,4)
  for(const a of meals){a.role='enc';a.pos.x=queen.pos.x+6;a.pos.z=queen.pos.z}
  queen.hp=900
@@ -1075,7 +1163,7 @@ for(const i of [2,1]){
  queen.hp=11980
  // Leave only one meal in reach. The guard appears earlier in the
  // wildlife list, but the queen must get first pick.
- const rival=list.find(a=>a.sp==='vxGuard'&&a.alive)
+ const rival=list.find(a=>a.sp===spId('vxGuard')&&a.alive)
  rival.hp=10
  rival.pos.x=queen.pos.x
  rival.pos.z=queen.pos.z
@@ -1102,10 +1190,10 @@ assert(logs.some(l=>l.includes('last hive')))
 
 // Run the installed game's diplomatic tick. Fail on the decision to sign,
 // even if the mod would have restored the war a frame later.
-Object.assign(ctx,{wf:()=>({minWar:480,peaceK:1,maxWars:2}),SNn:()=>({}),
- np:(c,k)=>c.war.armies.filter(a=>a.key===k),sA:()=>assert.fail('truce attempted'),
- DP:()=>null,V_o:(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),mNn:{},lD:()=>1,bu:()=>0,Wn:()=>false})
-vm.runInNewContext([fn('I5o'),fn('spa')].join('\n'),ctx)
+Object.assign(ctx,{Uf:()=>({minWar:480,peaceK:1,maxWars:2}),IKn:()=>({}),
+ $p:(c,k)=>c.war.armies.filter(a=>a.key===k),mO:()=>assert.fail('truce attempted'),
+ TH:()=>null,nAo:(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),EKn:{},YN:()=>1,Pu:()=>0,jn:()=>false})
+vm.runInNewContext([fn('DAo'),fn('lxa')].join('\n'),ctx)
 const nox='noxian',pair=key+'|'+nox
 const neutralDeal={kind:'peace',a:'colonial',b:'frontier'}
 const sim={systems:[system(planet('NX'),nox),system(planet('VX'))],time:0,
@@ -1122,21 +1210,21 @@ for(const owner of ['lost',key,'lost']){
  prior.systems[1].owner=owner
  for(let i=0;i<200;i++){
    prior.time+=30
-   ctx.I5o(prior,30)
+   ctx.DAo(prior,30)
    assert.equal(relation.st,owner===key?'war':'hostile')
-   for(const kind of ['ceasefire','peace'])assert.equal(ctx.spa(prior,nox,key,kind),false)
+   for(const kind of ['ceasefire','peace'])assert.equal(ctx.lxa(prior,nox,key,kind),false)
  }
 }
 prior.systems[1].owner=key
 prior.war.armies.push({key:nox,str:10})
-ctx.we=(event,...args)=>{if(event==='systemFlipped')flip(...args)}
-ctx.kd=(c,k)=>c.war.members.filter(v=>v!==k&&c.war.rel[ctx.Da(k,v)].st==='war')
-ctx.pP(prior,prior.systems[0],nox,key,{worlds:false})
+ctx.xe=(event,...args)=>{if(event==='systemFlipped')flip(...args)}
+ctx.Id=(c,k)=>c.war.members.filter(v=>v!==k&&c.war.rel[ctx.Fa(k,v)].st==='war')
+ctx.oH(prior,prior.systems[0],nox,key,{worlds:false})
 assert.equal(relation.st,'hostile')
 layer.campaignUpdate(prior,1)
 assert.equal(relation.st,'war')
-ctx.we=()=>{}
-ctx.kd=()=>[]
+ctx.xe=()=>{}
+ctx.Id=()=>[]
 console.log('Noxian truce, ceasefire, reload and loss of territory checks passed')
 console.log('Campaign registration, lanes, reload, protection, conquest, purge and extinction passed')
 
@@ -1168,14 +1256,14 @@ if(process.argv[3]){
  assert(!clone.systems.some(s=>s.planets.some(p=>p.start&&clone.factions[key].brood.worlds[p.id])))
  // Run the installed missing-mod cleanup on a disposable campaign only.
  // Restored system ownership does not imply that added sites vanished.
- const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf('_Ko=/^[a-z0-9]'),s.indexOf('function SKo(e,t,n,s={})'))+
-   fn('SKo')+';SKo')
+ const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf('$ls={WEAPONS:'),s.indexOf('function Ols(e,t,n,s={})'))+
+   fn('Ols')+';Ols')
  const stripped=JSON.parse(JSON.stringify(c))
  const removed=cleanup(stripped,null,['local.deeprefit'])
  assert(!stripped.factions[key])
  assert(!stripped.systems.some(x=>x.owner===key))
  console.log('Missing-mod cleanup',removed.removed,'records removed, remaining numbered sites',
-   stripped.systems.flatMap(x=>x.planets).flatMap(p=>p.sites).filter(x=>x.vxPost).length)
+   stripped.systems.flatMap(x=>x.planets).flatMap(p=>p.sites).filter(x=>x[postKey]).length)
  const recaptured=infected.find(p=>p.ward?.faction===key)
  if(recaptured){
    recaptured.ward.faction='frontier'
@@ -1192,8 +1280,7 @@ globalThis.document={body:{append(el){panel=el}},createElement(){return {
  els:[],querySelectorAll(){return this.els},
  style:{},offsetWidth:400,offsetHeight:200,getBoundingClientRect(){return {left:510,top:80}},setPointerCapture(id){this.captured=id},addEventListener(){},replaceChildren(...els){this.els=els},append(el){this.els.push(el)},remove(){panel=null}
 }}}
-const hud=campaignLayer(api,{UW:{corvette:{}},jP:ce,Oa:ctx.Du,$z:{joinWar:ctx.qje,flipWorld:ctx.OF,
- flipSystem:ctx.pP,wardHeld:holder,worldHolder:ctx.jje,warNote:ctx.Sl}},T,()=>mockSpace)
+const hud=campaignLayer(api,{UW:{corvette:{}},jP:ce,Oa:ctx.Dd,a0Q:campaignWar},T,()=>mockSpace)
 hud.campaignLoaded(c)
 assert.equal(hud.canEncounter(c,'local.voraxis:hive',{kind:'raid'}),false)
 assert.notEqual(hud.canEncounter(c,'raiders',{kind:'raid'}),false)
@@ -1244,8 +1331,8 @@ import setup from './local.voraxis/main.js'
 import {registerHooks} from 'node:module'
 const base='app://dropnauts/assets/'
 globalThis.__testThree=T
-globalThis.__testWar={joinWar:ctx.qje,flipWorld:ctx.OF,flipSystem:ctx.pP,
- wardHeld:holder,worldHolder:ctx.jje,warNote:ctx.Sl}
+globalThis.__testWar=campaignWar
+for(const token of ['Wl as hM','Aa as hN','Ds as pV','JA as iq','$b as e1','fn as VK','Qn as oM','Yl as pw','lB as OD','kYo as RW'])assert(s.includes(token+','),token)
 const requested=[]
 const hooks=registerHooks({
  resolve(url,context,next){
@@ -1258,7 +1345,7 @@ const hooks=registerHooks({
  load(url,context,next){
    if(!url.startsWith(base))return next(url,context)
    const source=url.includes('/boot-')?
-     'export class hL{update(){}};export const hM={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,pT=()=>0,iq=()=>null,$y={TURRET_IX:1},$z=globalThis.__testWar,Oa=()=>{},jP={lost:{}},za={wildDog:{temper:"hostile"}}':
+     'export class hM{update(){}};export const hN={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,pV=()=>0,iq=()=>null,VK={corvette:{}},a0Q=globalThis.__testWar,OJ=()=>{},jR={lost:{}},zs={wildDog:{temper:"hostile"}}':
      'export const {ag,J,d,t,v}=globalThis.__testThree'
    return {source,format:'module',shortCircuit:true}
  }

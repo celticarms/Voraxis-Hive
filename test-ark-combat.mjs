@@ -7,29 +7,49 @@ import {pathToFileURL} from 'node:url'
 import vm from 'node:vm'
 
 const [, , dir = 'local.voraxis', archive = 'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar'] = process.argv
-const {campaignLayer} = await import(pathToFileURL(path.resolve(dir, 'main.js')))
+const {campaignLayer, gameBindings} = await import(pathToFileURL(path.resolve(dir, 'main.js')))
 const data = fs.readFileSync(archive)
 const assets = JSON.parse(data.toString('utf8', 16, 16 + data.readUInt32LE(12))).files.dist.files.assets.files
 const boot = Object.keys(assets).find(name => /^boot-.*\.js$/.test(name))
 const start = 8 + data.readUInt32LE(4) + Number(assets[boot].offset)
 const code = data.toString('utf8', start, start + assets[boot].size)
+const three = assets[Object.keys(assets).find(name => /^three-.*\.js$/.test(name))]
+const at = 8 + data.readUInt32LE(4) + Number(three.offset)
+const T = await import('data:text/javascript;base64,' + data.toString('base64', at, at + three.size))
 
-// The native combat code and the mod must reference the SAME class table.
-// Keep the declarations in a single context so registering the Ark through
-// the exported UW table affects native spawning, steering and shooting.
+// SHIPS in the public mod guide is for selectable player megaships.
+// Enemy hulls depend on an internal table, so check the actual game
+// bundle and both sides of the binding whenever the game updates.
 function section(from, to) {
   const a = code.indexOf(from), b = code.indexOf(to, a + from.length)
   assert(a >= 0 && b > a, boot + ' changed near ' + from + '. Recheck the native test bindings.')
   return code.slice(a, b)
 }
-assert(code.includes('cn as UW,') && code.includes('SHIP_CLASSES:cn'))
+const current = code.includes('fn as VK,') && code.includes('SHIP_CLASSES:fn')
+const legacy = code.includes('cn as UW,') && code.includes('SHIP_CLASSES:cn')
+assert(current || legacy, 'Unknown orbital ship table in ' + boot)
 const faction = 'local.voraxis:hive', cls = 'local.voraxis:sporeArk'
 const ce = {lost:{}}
 let shots = 0
 const noop = () => {}
 // Isolate one Ark against a stationary player ship. Leave the player's
 // batteries, missiles, allies and visual effects out of the measurement.
-const game = vm.runInNewContext([
+const game = current ? vm.runInNewContext([
+  'const ' + section('fn={skiff:', ';Fe("space.class"'),
+  'const ' + section('vye=(e,t,n)=>', 'function ges('),
+  section('const MNo=Math.PI*2', 'function NNo('),
+  section('function PNo(', 'function BNo('),
+  'const ' + section('vZe=15,JLt=', 'function Ele('),
+  section('function Eae(', 'function dPo('),
+  section('function sCt(', 'function mPo('),
+  section('function jMe(', 'const SPo={'),
+  '({ships:fn, start:lPo, tick:cPo, damage:jMe, preferred:pes})'
+].join(';\n'), {
+  ce, zes:null, h:String, pe:() => 42, xZe:() => 0,
+  Ele:() => ({x0:-100,x1:100,hw:50}),
+  mPo:noop, gPo:noop, _Po:noop, BNo:noop, SPo:{}, $es:noop,
+  hPo:() => {shots++}
+}) : vm.runInNewContext([
   'const ' + section('cn={skiff:', ';He("space.class"'),
   'const ' + section('$me=(e,t,n)=>', 'function oqn('),
   section('const j$o=Math.PI*2', 'function oAo('),
@@ -38,7 +58,7 @@ const game = vm.runInNewContext([
   section('function bse(', 'function OAo('),
   section('function MAt(', 'function UAo('),
   section('function Dke(', 'const GAo={'),
-  '({UW:cn, start:$Ao, tick:AAo, damage:Dke, preferred:nqn})'
+  '({ships:cn, start:$Ao, tick:AAo, damage:Dke, preferred:nqn})'
 ].join(';\n'), {
   ce, mqn:null, h:String, pe:() => 42, rqe:() => 0,
   hre:() => ({x0:-100,x1:100,hw:50}),
@@ -46,10 +66,20 @@ const game = vm.runInNewContext([
   LAo:() => {shots++}
 })
 const war = {joinWar:noop, flipSystem:noop, flipWorld:noop, wardHeld:noop, worldHolder:noop, warNote:noop}
-const layer = campaignLayer({
+const api = {
   on:noop,
+  getTable(name) {if (name === 'FACTIONS') return ce},
   patchTable({table, add}) {if (table === 'FACTIONS') Object.assign(ce, add)}
-}, {UW:game.UW, jP:ce, Oa:noop, war}, {ag:true})
+}
+// Use the exported adapter that startup calls. Passing a normalized UW
+// field directly would hide failures if the new alias changed again.
+const loaded = current
+  ? {VK:game.ships, OJ:noop, jR:ce, war, zs:{wildDog:{}}, hM:class {update() {}}}
+  : {UW:game.ships, Oa:noop, jP:ce, war}
+if (current) assert.equal(typeof gameBindings, 'function', 'This build requires the 1.0.1 compatibility adapter')
+const core = gameBindings ? gameBindings(api, loaded) : loaded
+assert.equal(core.UW, game.ships)
+const layer = campaignLayer(api, core, T)
 const campaign = {
   ship:{planet:'A',state:'orbit',hull:100},
   factions:{[faction]:{brood:{worlds:{A:{stage:3}}}}}
@@ -58,14 +88,35 @@ const options = {kind:'raid', landers:3, threat:100}
 assert.notEqual(layer.canEncounter(campaign, faction, options), false)
 const battle = game.start(campaign, faction, options)
 assert.equal(battle.foes.length, 1)
-const [ark] = battle.foes, def = game.UW[cls]
+const [ark] = battle.foes, def = game.ships[cls]
 assert.equal(battle.faction, faction)
 assert.deepEqual([ark.cls, ark.hp, ark.maxHp, battle.power0], [cls, 1700, 1700, 1700])
 assert.deepEqual(def.gun, {range:850,dmg:9,rof:.85,acc:.5,guns:3})
 for (const key of ['speed','turn']) {
-  assert(game.UW.mothership[key] < def[key] && def[key] < game.UW.frigate[key])
+  assert(game.ships.mothership[key] < def[key] && def[key] < game.ships.frigate[key])
 }
 assert.equal(game.preferred(ark, def, battle), 540)
+
+// Test the actual bundled Three.js classes without launching the game.
+// The orbital view normally provides a moving holder and a thruster glow.
+// Two frames should animate the living hull without adding a second copy.
+const renderer = layer.shipView()
+const h = new T.J(), glow = new T.J()
+h.add(glow)
+const view = {campaign,t:1,ext:[{ships:new Map([[ark.id, {e:ark,h,glow}]])}]}
+renderer.update(.1, view)
+assert.equal(glow.visible, false)
+const hull = h.children[1]
+assert.equal(hull.name, 'Voraxis Spore Ark')
+const sac = hull.getObjectByName('spore'), width = sac.scale.x
+view.t += .1
+renderer.update(.1, view)
+assert.equal(h.children.length, 2)
+assert.notEqual(sac.scale.x, width)
+h.updateMatrixWorld()
+h.traverse(part => assert(part.matrixWorld.elements.every(Number.isFinite)))
+console.log('Living hull attached and animated', hull.children.length, 'parts')
+
 const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-7, actual + ' != ' + expected)
 function move(x, hdg) {
   Object.assign(ark, {x,z:0,hdg,aim:0,tgt:'mega',tt:10,cd:0})

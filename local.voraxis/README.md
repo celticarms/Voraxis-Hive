@@ -1,17 +1,21 @@
-# Voraxis Hive 1.0.0
+# Voraxis Hive 1.0.1
 
 **Keep a separate save from before enabling the Hive.** To return to a clean campaign, disable the mod and load that save. Dropnauts can remove the faction and still leave numbered landing sites on your planets. Avoid overwriting your original save when testing an update.
 
 ## Install or update on Windows
 
 1. Back up your campaign and close Dropnauts. For an update, move your old `local.voraxis` folder out of the mods directory.
-2. Extract `Voraxis-Hive-1.0.0.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory.
-3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Restart the game.
+2. Extract `Voraxis-Hive-1.0.1.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory.
+3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Select **Reload mods**.
 4. Open a campaign and press **Ctrl+Shift+H** to check your tracker. Beyond Mk III is optional.
 
 Upgrading from 0.7.1 keeps cleared outposts and halves the remaining time on active outpost rebuilds once. A site that had 42 minutes left now has 21 minutes left. The update doubles the remaining time on Spore, Nest and Ark production clocks once to preserve the percentage completed. Arks already in flight keep their original arrival times. To go back to the previous version, restore both the old folder and the backup save you made before updating.
 
-This release targets Dropnauts build `BvNZvVKJ`. If an update breaks loading, check **Mods → Show Problems** and include the error and your game version in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
+This release targets Dropnauts for Windows `0.1.0+20261219.0438.0bd3b852` (module `C3iwc6_q`). After updating, check **Mods → Run Code** and approve the new files if prompted. Keep only one copy installed. A manual copy takes priority over a Workshop subscription. For co-op, match mod versions, files, load order and script permissions on every machine. Live co-op has not been tested.
+
+The Hive uses the documented API for factions, rosters, system registration and settings orders. Wildlife, orbital enemies, combat and remote production also rely on game internals outside the supported API. Future game updates can change them. The 1.0.1 update converts older wildlife IDs when you load a save. It keeps health, outpost progress and infestation timers intact.
+
+If an update breaks loading, check **Mods → Show Problems** and include the error and your game version in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
 ## Before you land
 
@@ -109,6 +113,8 @@ Colonists bury Voraxis bodies instead of feeding them to the Soylent Machine. Th
 Section 18 of `main.js` explains why the game needs two calculations for the same greenhouse.
 
 ## Voraxis infection
+
+Sending infected troops straight back down by pod can postpone treatment. They stay on the battlefield and still need to extract for treatment when the fight ends.
 
 Any Hive attack that costs a soldier HP infects them. Repeated hits do not stack. Check **Ctrl+Shift+H** for infected soldiers and remaining treatment time. Extract them, including anyone still able to walk. Treatment takes at least 90 campaign seconds after evacuation (about 22.5 seconds at 4×). Other injuries or waiting for a bed can delay release. Check the reserve roster after treatment. Infection causes no extra combat damage.
 

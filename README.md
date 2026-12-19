@@ -2,7 +2,7 @@
 
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.0 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.0/Voraxis-Hive-1.0.0.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.1 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.1/Voraxis-Hive-1.0.1.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother.
 
@@ -14,16 +14,18 @@ Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, c
 
 **Keep a separate save from before you enable the Hive.** Saving records faction and territory changes. Disabling the mod can leave numbered landing sites behind. To return to a clean campaign, disable the mod, restart Dropnauts and load that earlier save.
 
-**Steam Workshop.** Open Dropnauts in the Steam client, search the Workshop for **Voraxis Hive** and subscribe. Enable the mod, allow code and restart the game. Use only one copy. If switching from a manual install, move the old `local.voraxis` folder outside the mods directory first.
+**Steam Workshop.** Open Dropnauts in the Steam client, search the Workshop for **Voraxis Hive** and subscribe. Enable the mod, approve **Run Code** for this version and select **Reload mods**. Use only one copy. If switching from a manual install, move the old `local.voraxis` folder outside the mods directory first.
 
 **Manual installation**
 
-1. Close Dropnauts. Download `Voraxis-Hive-1.0.0.zip` from the link above. GitHub’s automatic source archives contain the full project.
+1. Close Dropnauts. Download `Voraxis-Hive-1.0.1.zip` from the link above. GitHub’s automatic source archives contain the full project.
 2. Extract the ZIP into `%APPDATA%\Dropnauts\mods`. Check that you have `%APPDATA%\Dropnauts\mods\local.voraxis\mod.json` with `main.js`, `registry.json` and `README.md` beside it.
-3. In **Mods**, enable **Voraxis Hive** and allow it to run code. Disable standalone **Riftclaw Brood** to avoid duplicate encounters. Restart the game.
+3. In **Mods**, enable **Voraxis Hive** and allow it to run code. Disable standalone **Riftclaw Brood** to avoid duplicate encounters. Select **Reload mods**.
 4. Load a campaign and press **Ctrl+Shift+H**. Drag the tracker by its heading. Open **Field guide & campaign settings** to adjust future reinforcement sizes or the time between infestation stages and Ark launches.
 
 Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 3, 4 and 5 buttons select the number of base powers.
+
+**Updating from 1.0.0?** Back up your campaign first. The update converts old wildlife IDs and outpost markers when you load. Existing timers keep their progress.
 
 **Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
@@ -70,15 +72,16 @@ Dropnauts asks for permission to run code because [main.js](local.voraxis/main.j
 
 ## Compatibility and tests
 
-This release targets Dropnauts build `BvNZvVKJ` on Windows. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
+This release targets Dropnauts `0.1.0+20261219.0438.0bd3b852` on Windows (module `C3iwc6_q`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-See [what we tested for 1.0](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
+See [what we tested for 1.0.1](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
 
 ```powershell
 node test-voraxis.mjs "C:\Program Files (x86)\Steam\steamapps\common\Dropnauts\resources\app.asar"
 node test-voraxis-shields.mjs
 node test-ark-combat.mjs
 node test-voraxis-upgrade.mjs
+node test-voraxis-redeploy.mjs
 ```
 
 The upgrade test reads the `v0.7.1` Git tag. If you have two extracted releases instead, pass their `local.voraxis` directories as arguments, older version first. The test runs both versions in memory without touching your saves.

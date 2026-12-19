@@ -74,6 +74,14 @@ function upgrade(snapshot) {
   // outposts rebuild in half the time and Arks already flying keep their ETA.
   // Reload twice to catch a conversion accidentally repeated on every load.
   const expected = save(snapshot)
+  // The marker belongs to our mod. Only its key moves. Comparing the
+  // whole campaign below also catches a changed landing site ID or name.
+  for (const sys of expected.systems) for (const planet of sys.planets) {
+    for (const site of planet.sites) if (site.vxPost != null) {
+      site['mod:local.voraxis:post'] = site.vxPost
+      delete site.vxPost
+    }
+  }
   const h = brood(expected)
   h.spreadVersion = 1
   h.rebuildInterval = 1800
@@ -130,11 +138,12 @@ function upgrade(snapshot) {
 const guards = ['vxCore', 'vxGuard', 'vxClaw', 'vxClaw', ...Array(8).fill('vxSkitter')]
 function defeat(layer, c, n, first = 0, end = guards.length) {
   const planet = c.systems[0].planets[0]
-  const site = planet.sites.find(site => site.vxPost === n)
+  const site = planet.sites.find(site => (site['mod:local.voraxis:post'] ?? site.vxPost) === n)
   assert.ok(site)
   for (let i = first; i < end; i++) {
     const role = 'vxPost-1-' + n + '-0-' + i
-    layer.events.faunaKilled({sp:guards[i], role}, null, {campaign:c, planet, site})
+    const sp = site.vxPost ? guards[i] : 'local.voraxis:' + guards[i]
+    layer.events.faunaKilled({sp, role}, null, {campaign:c, planet, site})
   }
 }
 {
@@ -167,13 +176,13 @@ function defeat(layer, c, n, first = 0, end = guards.length) {
   // player waits instead, the oldest outpost must return first.
   const win = reload(c)
   const planet = win.c.systems[0].planets[0]
-  win.layer.events.faunaKilled({sp:'vxMother', role:'vx1-boss-0'}, null, {campaign:win.c, planet})
+  win.layer.events.faunaKilled({sp:'local.voraxis:vxMother', role:'vx1-boss-0'}, null, {campaign:win.c, planet})
   assert.deepEqual(brood(win.c).worlds, {})
   const won = reload(win.c)
   step(won.layer, won.c, 14400)
   assert.deepEqual(brood(won.c).worlds, {})
   assert.equal(brood(won.c).ark, undefined)
-  assert.equal(won.c.systems[0].planets[0].sites.filter(site => site.vxPost).length, 0)
+  assert.equal(won.c.systems[0].planets[0].sites.filter(site => site.vxPost || site['mod:local.voraxis:post']).length, 0)
   step(layer, c, world.rebuildLeft - 0.5)
   assert.deepEqual(world.cleared, [2, 1, 3])
   step(layer, c, 0.5)
