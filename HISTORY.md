@@ -1,9 +1,10 @@
 # Release history
 
-These snapshots come from the original mod ZIPs. Earlier releases are preserved for learning and may require older game builds. Riftclaw Brood was the standalone predecessor.
+Use the ZIP for installation and the source link to see how that version works. Earlier releases may need an older Dropnauts build. Riftclaw Brood was the standalone predecessor.
 
 | Version | Changes | Files |
 | --- | --- | --- |
+| [Voraxis Hive 1.0.0](https://github.com/celticarms/Voraxis-Hive/releases/tag/v1.0.0) | Adds Skyreavers, air defences, settlement attacks, off-screen production penalties, predator feeding and the crowned Hive Broodmother. Spores last 60 campaign minutes, nests last another 120 and the Hive shares a 240-minute Ark production cycle. Outposts rebuild every 30 campaign minutes. [Full release notes](RELEASE_NOTES.md) | [ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.0/Voraxis-Hive-1.0.0.zip) · [Source](https://github.com/celticarms/Voraxis-Hive/tree/v1.0.0) |
 | [Voraxis Hive 0.7.1](https://github.com/celticarms/Voraxis-Hive/releases/tag/v0.7.1) | Halves Hive timers. Spores last 30 campaign minutes and nests last another 60. One cleared outpost regrows every 60 minutes per planet. Mature worlds share a 120-minute Ark production cycle. Infection treatment takes at least 90 campaign seconds after extraction. | [ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.7.1/Voraxis-Hive-0.7.1.zip) · [Source](https://github.com/celticarms/Voraxis-Hive/tree/v0.7.1) |
 | [Voraxis Hive 0.7.0](https://github.com/celticarms/Voraxis-Hive/releases/tag/v0.7.0) | Infects wounded soldiers after Hive attacks and tracks treatment after extraction. | [ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.7.0/Voraxis-Hive-0.7.0.zip) · [Source](https://github.com/celticarms/Voraxis-Hive/tree/v0.7.0) |
 | [Voraxis Hive 0.6.1](https://github.com/celticarms/Voraxis-Hive/releases/tag/v0.6.1) | Scales garrisons from 11 to 22 to 33 guards and preserves losses between visits. | [ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.6.1/Voraxis-Hive-0.6.1.zip) · [Source](https://github.com/celticarms/Voraxis-Hive/tree/v0.6.1) |

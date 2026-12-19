@@ -1,44 +1,80 @@
 # Voraxis Hive
 
-Intercept a living ship before it seeds a planet, or take the fight to the surface. Voraxis Hive adds a hostile faction to Dropnauts that refuses truces, captures systems and fields six alien species. It runs independently of Beyond Mk III.
+![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-![A Spore Ark approaching a planet and the three infestation stages](docs/ark.svg)
+**[Download Voraxis Hive 1.0.0 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.0/Voraxis-Hive-1.0.0.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
-**[Download 0.7.1 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v0.7.1/Voraxis-Hive-0.7.1.zip)** · [All versions](HISTORY.md) · [Field guide](local.voraxis/README.md) · [Checksums](SHA256SUMS.txt)
+Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother. **Beyond Mk III is optional.**
 
-## Installation
+## Install on Windows
 
-1. Back up your campaign before enabling the mod. Saving records faction and ownership changes that persist after removal.
-2. Close Dropnauts and extract the release ZIP into **%APPDATA%\Dropnauts\mods**. Check that **local.voraxis\mod.json** sits directly under the mods folder.
-3. Start Dropnauts, enable **Voraxis Hive** and allow code. Disable standalone Riftclaw Brood to avoid duplicate encounters. Restart the game.
-4. Load a campaign and press **Ctrl+Shift+H**. Drag the tracker by its heading. The founding Ark arrives after 60 campaign seconds.
+**Keep a separate save from before you enable the Hive.** Saving records faction and territory changes. Disabling the mod can leave numbered landing sites behind. To return to a clean campaign, disable the mod, restart Dropnauts and load that earlier save.
 
-For updates, replace the old local.voraxis folder while the game is closed. The first upgrade to 0.7.1 halves the remaining time on existing Hive countdowns once. Use the named ZIP from Releases. GitHub's automatic source archives include the entire project.
+1. Close Dropnauts. Download `Voraxis-Hive-1.0.0.zip` from the link above. GitHub’s automatic source archives contain the full project.
+2. Extract the ZIP into `%APPDATA%\Dropnauts\mods`. Check that you have `%APPDATA%\Dropnauts\mods\local.voraxis\mod.json` with `main.js`, `registry.json` and `README.md` beside it.
+3. In **Mods**, enable **Voraxis Hive** and allow it to run code. Disable standalone **Riftclaw Brood** to avoid duplicate encounters. Restart the game.
+4. Load a campaign and press **Ctrl+Shift+H**. Drag the tracker by its heading. Open **Field guide & campaign settings** to adjust future reinforcement sizes or the time between infestation stages and Ark launches.
 
-## How to purge a planet
+Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 3, 4 and 5 buttons select the number of base powers.
 
-Watch the tracker for the next Spore Ark. Meet it in orbit and destroy it or force it to retreat. That stops one delivery. Existing colonies survive.
+**Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
-| Stage | Duration in campaign minutes | Outposts | Guards per site | Waves |
-| --- | --- | ---: | ---: | ---: |
-| Spores | 30 | 3 | 11 | 3 |
-| Nest | 60 more | 6 | 22 | 6 |
-| Hive world | Until purged | 12 | 33 | 9 |
+The first load doubles the time remaining on Spore, Nest and Ark production timers and halves the time remaining on outpost rebuilds. Each timer keeps its percentage of progress. For example, a rebuild with 20 minutes left out of 60 now has 10 left out of 30. This change happens once. Arks already in flight keep their arrival times.
 
-Land at a numbered Voraxis Outpost from the Site List. Destroy its Spire and every guard. The first clear starts a 60-minute rebuild clock for that planet. Clearing another site keeps the clock running. The oldest cleared site returns first.
+## Stop an outbreak
 
-Once all required sites are clear, deploy outdoors and survive the waves. Kill the **objective Broodmother** while the fight is unlocked to purge the planet. Killing a regular army Broodmother leaves the colony intact.
+**Ctrl+Shift+H** opens a tracker you can drag by the heading. Each row lists the planet, stage, production losses and outposts cleared. When an Ark is in flight, the tracker also shows where it will land.
 
-Skitterlings rush in packs. Riftclaws hunt in pairs. Spinecasters fire quills at rifle range when visibility allows. Watch for Hive Warriors and Siege Behemoths as the colony grows. Extract infected soldiers for treatment and check the reserve roster afterward.
+![The Hive tracker shows three outposts and 27 minutes remaining until the Nest stage on Koroth II](docs/tracker.jpg)
+
+*An earlier playtest on Koroth II. “27 min to Nest” shows the time left. A fresh outbreak in 1.0 starts with 60 campaign minutes at standard settings.*
+
+The founding Ark and flights within one system take **10 campaign minutes**. A flight across a lane takes **20 minutes**. At 4× you have 2½ or 5 real minutes to intercept. Meet the Ark above its destination and destroy it or drive it off to stop that delivery. Established infestations survive.
+
+Each Ark has **1,700 hull** and three guns. It moves and turns more slowly than a frigate. Check the hostile’s health bar to see your damage. The hull percentage at the top belongs to your ship.
+
+At standard settings, the first expansion Ark can launch **7 campaign hours after the founding outbreak**. That’s **1 hour 45 minutes at 4×** without pauses. Spores last 60 minutes, the Nest lasts another 120, then the first Hive World starts 240 minutes of Ark production. After that the whole faction shares one launch every 240 campaign minutes, provided a route is available.
+
+| Stage | Duration | Outposts | Guards per outpost | Waves | Food output | Supply output |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Spores | 60 campaign minutes | 3 | 11 | 3 | 90% | 90% |
+| Nest | 120 more minutes | 6 | 22 | 6 | 75% | 75% |
+| Hive World | Until purged | 12 | 33 | 9 | 25% | 50% |
+
+Land at a numbered **Voraxis Outpost** from the **Site List**. [See the outposts on Eldeth I](docs/eldeth.jpg). Destroy its Hive Spire and all guards. The first clear starts a planet-wide clock. Every 30 campaign minutes, the oldest cleared outpost returns. At 4×, that gives you 7 minutes 30 seconds before the first rebuild. Clearing another site keeps the clock running.
+
+Once every required outpost is clear, keep a squad outdoors for the assault. Kill the **final wave’s Broodmother** while the fight is unlocked to purge the planet. If a site regrows, clear it again to start a fresh assault.
+
+## Survive a Hive World
+
+![Voraxis creatures, including the Skyreaver and the crowned Hive Broodmother](docs/creatures.png)
+
+- **Secure the landing zone.** Skyreavers and Spore Spires threaten aircraft from the first stage. Hive Worlds add a Hive Lance with a 145 m reach. Clear the air defences before calling in support.
+- **Leave firing lanes.** Spinecasters and the crowned Broodmother can hit your squad at up to 32 m in clear weather. A basic powered cannon turret reaches 52 m but has a 6 m blind spot. Check the view from the gun before placing walls.
+- **Deny her meals.** Look for the ivory crown on wave nine. The Hive Broodmother has 12,000 HP and recovers 30 HP per game second. She can also eat a Skitterling within 5 m for up to 80 HP every three seconds. Break line of sight to avoid another acid hit.
+- **Bring food cargo.** Permanent settlements still lose production while you are away. Standard resupply delivers supplies. Once you purge the planet, production returns to normal on the next economy update.
+
+See the [field guide](local.voraxis/README.md) for infection treatment, settlement attacks, shield penetration and creature behaviour.
 
 ## Learn from the code
 
-The long comments in [main.js](local.voraxis/main.js) explain why each hook exists and what can break when you change it. Start with creature stats and combat in sections 1–5. Follow a colony in sections 9–13 or jump to section 17 for the Spore Ark. [Version history](HISTORY.md) links each change to its source so you can compare implementations.
+Dropnauts asks for permission to run code because [main.js](local.voraxis/main.js) adds creatures, tracks outbreaks and applies combat rules during play. The long comments explain why each part works and what a change will affect. Start with the stats in section 1, follow an Ark in section 12 or see how the game calculates off-screen production in section 18.
 
-## Compatibility and testing
+## Compatibility and tests
 
-Targets Dropnauts build BvNZvVKJ on Windows. Game updates can change internal module names. If loading fails, include your game version and the error from Mods → Show Problems in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
+This release targets Dropnauts build `BvNZvVKJ` on Windows. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-With Node.js 24 and Dropnauts installed, run `node test-voraxis.mjs` from the repository root. For a different install location, pass the full path to resources/app.asar as the first argument. Game files and campaign saves are excluded.
+See [what we tested for 1.0](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
 
-The full twelve-outpost assault at 4× still needs an uninterrupted live playthrough. Balance feedback is welcome.
+```powershell
+node test-voraxis.mjs "C:\Program Files (x86)\Steam\steamapps\common\Dropnauts\resources\app.asar"
+node test-voraxis-shields.mjs
+node test-ark-combat.mjs
+node test-voraxis-upgrade.mjs
+```
+
+The upgrade test reads the `v0.7.1` Git tag. If you have two extracted releases instead, pass their `local.voraxis` directories as arguments, older version first. The test runs both versions in memory without touching your saves.
+
+For a custom Steam installation, run `node test-ark-combat.mjs local.voraxis "D:\Steam\steamapps\common\Dropnauts\resources\app.asar"` with your own game path. This test runs the game's ship movement and damage calculations against a stationary target.
+
+To build the four-file player ZIP, run `./build-release.ps1` from PowerShell 7. The script prints the SHA-256 checksum and stops if the ZIP already exists. Use `-Destination` to choose another existing folder.

@@ -9,10 +9,12 @@
 // Sections 1 through 5 cover creature stats, startup and combat.
 // Sections 6 through 8 build and animate the 3D creatures.
 // Sections 9 through 13 follow an infestation from its first spore to a purge.
-// Section 14 shows how the tracker reads a campaign without changing it.
+// Section 14 shows the tracker, field guide and two optional campaign settings.
 // Section 15 connects the same creatures to army battles and reinforcements.
 // Section 16 gives inspected Hive units their own portraits and field notes.
 // Section 17 grows the Spore Ark that carries new infestations into orbit.
+// Section 18 covers production losses and safe handling of Hive bodies.
+// Section 19 connects biological air defences to the aircraft damage system.
 //
 // In combat, g means the game, w means the wildlife system and a means one animal.
 // T holds the Three.js tools. dt is the number of game seconds since the last update.
@@ -38,17 +40,185 @@ const types = {
   // A rooted outpost core uses the wildlife damage and visibility rules.
   // It has no bite or movement. The garrison provides its defence.
   vxCore: ['Voraxis Hive Spire',300,.2,0,0,10,0,1.6],
+  // The damage column here is for bites. These three only fire at aircraft.
+  vxSporePod:['Spore Spire',140,.12,0,0,10,0,1.3],
+  vxSkyreaver:['Skyreaver',85,.08,0,0,10,0,1.1],
+  vxLance:['Hive Lance',320,.28,0,0,10,0,1.55],
   vxMother: ['Broodmother',650,.35,2.8,20,2,3,1.7]
 }
 
-// Only health scales with infestation stage. Armour and bite damage
+// Health scales with infestation stage. Armour and base bite damage
 // come from the shared row above. An encounter away from a colony uses
 // the same health as Spores. Never edit the shared species when one
 // planet matures, or every other Broodmother would change with it.
 const motherHealth=[650,900,1200]
+// Only the crowned wave-nine boss gets the tenfold health pool. Army
+// carriers also read motherHealth, so changing the third entry would
+// buff every carrier on a Hive World.
+const hiveQueenHp=motherHealth[2]*10
+const bossHp=colony=>colony?.stage===3?hiveQueenHp:motherHp(colony)
 const hatchSeconds=6,hatchCount=10
+// Use simulation seconds so the same wound heals in the same amount of
+// campaign time at every speed. Keep fractions of an HP between frames.
+// Rounding here would prevent small creatures from recovering at all.
+const regenPerSecond=.01
+// At 12,000 HP the usual 1% would erase 120 damage every second.
+// Use the crown flag because ordinary Broodmothers share her species.
+// She recovers 30 HP per second even when the squad denies her a meal.
+// Feeding runs separately so a successful bite can still heal her too.
+const queenRegenPerSecond=.0025
+// Each pair gives the fraction of HP below which feeding begins and
+// the HP restored per meal. No entry means the creature cannot feed.
+const meals={
+  vxClaw:[.4,15],vxSpine:[.4,15],vxGuard:[.5,45],
+  vxSiege:[.6,100],vxSkyreaver:[.4,20],vxMother:[.75,60]
+}
+const queenMeal=[1,80]
+function regenerate(a,dt){
+  // Ordinary wildlife keeps its health ceiling on the species. A boss
+  // or a scaled garrison overrides that ceiling on the individual.
+  const max=a.maxHp??a.def?.hp
+  if(a.dead||a.hidden||a.leaving||!(dt>0&&a.hp>0&&a.hp<max))return
+  const rate=a.vxCrowned?queenRegenPerSecond:regenPerSecond
+  a.hp=Math.min(max,a.hp+max*rate*dt)
+}
+function feed(g,eater,sp,memory,dt,pack,army){
+  const rule=eater.vxCrowned?queenMeal:meals[sp]
+  if(!rule||eater.dead||eater.hidden||eater.leaving||!(dt>0))return
+  // Each predator digests independently. Let that clock run even while
+  // passive healing puts it above its feeding threshold.
+  const delay=sp==='vxMother'?3:5
+  memory.digest=Math.max(0,Math.min(delay,memory.digest??0)-dt)
+  const max=eater.maxHp??eater.def?.hp
+  if(memory.digest>1e-8||!(eater.hp>0&&eater.hp<max*rule[0]))return
+
+  // Check the actual skitterlings in reach. The player can deny a meal
+  // by shooting them first. Numbered outpost guards are never food, since
+  // their deaths count toward a different campaign objective.
+  let prey,range=5
+  for(const a of pack){
+    // Army runners are converted units, so check the conversion record.
+    // A human runner with the same role must never qualify as prey.
+    if(army ? army.get(a)?.sp!=='vxSkitter'||a.frozen>g.time||a.mounted :
+      a.sp!=='vxSkitter'||a.role!=='enc')continue
+    if(!active(a)||a.hidden||a.leaving||!(a.hp>0))continue
+    const d=distance(eater,a)
+    if(d<=range&&g.nav.los(eater.pos.x,eater.pos.z,a.pos.x,a.pos.z)){
+      prey=a
+      range=d
+    }
+  }
+  if(!prey)return
+  // Normal damage releases targets and runs casualty bookkeeping. Only
+  // pay out after death so two predators cannot share a single kill.
+  prey.damage(prey.hp*2+1,eater,g,{zone:'torso',ap:1})
+  if(prey.alive)return
+  memory.digest=delay
+  const restored=Math.min(rule[1],max-eater.hp)
+  eater.hp+=restored
+  g.fx?.flash?.(eater.pos.x,(eater.pos.y??eater.gy??0)+1,eater.pos.z,1.2,0x74ff81)
+  // The green flash identifies the individual eater. Keep the text readable
+  // when a group of ordinary mothers feeds together. The queen always gets
+  // her own message because her health determines the purge objective.
+  if(sp==='vxMother'&&(eater.vxCrowned||!(mealUntil.get(g)>g.time))){
+    const who=eater.vxCrowned?'Hive Broodmother':'Broodmother'
+    g.alert?.(who+' devoured a Skitterling • +'+Math.round(restored)+' HP','warn',3)
+    mealUntil.set(g,g.time+3)
+  }
+}
+const mealUntil=new WeakMap()
 function motherHp(colony){
   return motherHealth[(colony?.stage??1)-1]??motherHealth[0]
+}
+const bossName=colony=>colony?.stage===3?'Hive Broodmother':'Broodmother'
+
+// Both the wildlife and infantry systems ask this function where a mother
+// wants to stand. They still do their own pathfinding and damage checks.
+// Keep the nest near first contact. Using her spawn point 52 metres away
+// would let a wounded queen disappear into the fog beyond rifle range.
+function broodPlan(m,t,memory,allies,dt){
+  const d=distance(m,t), crowned=m.vxCrowned
+  const hp=m.hp/m.maxHp
+  const wounded=crowned&&hp<.5
+  const dx=(m.pos.x-t.pos.x)/(d||1),dz=d?(m.pos.z-t.pos.z)/d:1
+  // Advance a little inside the holding band on first approach. Stopping
+  // at exactly 30 m left no room to retreat. The two movement orders
+  // would then alternate, making the queen pace along the boundary.
+  if(!memory.nest&&d<=26)memory.nest={x:m.pos.x+dx*4,z:m.pos.z+dz*4}
+  const nest=memory.nest
+  // Crossing the inner perimeter brings the next hatch forward once.
+  // A cooldown prevents a player stepping back and forth from triggering
+  // a new pack every frame. The usual population limits still apply.
+  memory.cooldown=Math.max(0,(memory.cooldown||0)-dt)
+  const alarm=d<10&&!memory.close&&!memory.cooldown
+  if(alarm)memory.cooldown=6
+  memory.close=d<10
+  const interval=wounded?(hp<.25?2:4):hatchSeconds
+  let goal=null
+  const advance=!nest||d>30
+  if(advance)goal=t.pos
+  else if(d<20){
+    // Aim behind the nearest screening creature. When enemies are already
+    // on top of her, leave immediately rather than detouring to a guard.
+    goal={x:t.pos.x+dx*26,z:t.pos.z+dz*26}
+    if(d>=10){
+      let best=Infinity
+      for(const friend of allies){
+        const gap=distance(m,friend)
+        if(gap<16&&gap<best&&distance(t,friend)<d){
+          best=gap
+          goal={x:goal.x+(friend.pos.x-m.pos.x)*.5,z:goal.z+(friend.pos.z-m.pos.z)*.5}
+        }
+      }
+    }
+  }else if(wounded&&d<29&&distance(t,{pos:nest})>d+1)goal=nest
+  if(goal&&nest){
+    const x=goal.x-nest.x,z=goal.z-nest.z
+    const scale=Math.min(1,14/(Math.hypot(x,z)||1))
+    goal={x:nest.x+x*scale,z:nest.z+z*scale}
+  }
+  if(goal&&Math.hypot(goal.x-m.pos.x,goal.z-m.pos.z)<1)goal=null
+  return {goal,interval,alarm,close:d<3,advance}
+}
+
+// A row's first number is the upper end of its roll, so the five
+// intervals cover 35%, 25%, 20%, 15% and 5%. Give each pack a small
+// guaranteed escort before rolling the remaining slots. Rare specialists
+// have fixed counts so a lucky roll cannot fill a wave with Behemoths.
+// The four weights in each row follow the order in escorts and add to
+// 100. Moving ten points from Skitterlings to Riftclaws changes the mix
+// without changing the chance of rolling that wave or its total size.
+const reliefSizes=[null,[15,25],[30,45],[50,75]]
+const escorts=['vxSkitter','vxClaw','vxSpine','vxGuard']
+const reliefTypes=[
+  [35,'Swarm',            [85,10,3,2]],
+  [60,'Hunting pack',     [30,45,5,20]],
+  [80,'Spine battery',    [40,18,35,7]],
+  [95,'Armoured assault', [45,20,10,25]],
+  [100,'Brood assault',   [65,15,10,10]]
+]
+// A residence is cheap to build. Count the people who actually move in,
+// so an unfinished neighbourhood doesn't wake a whole planet. Each row
+// gives the shortest and longest wait in seconds and the size multiplier.
+// Cap the last row to keep city populations from spawning thousands.
+const pressure=[[600,900,1],[480,720,1.25],[360,540,1.5],[240,360,1.75],[180,300,2]]
+const bandFor=pop=>pop>=100?4:pop>=60?3:pop>=40?2:pop>=20?1:0
+export function rollRelief(stage,random=Math.random,pop=0,packScale=1){
+  const roll=random()*100
+  const [limit,name,weights]=reliefTypes.find(row=>roll<row[0])
+  const [min,max]=reliefSizes[stage].map(n=>Math.round(n*pressure[bandFor(pop)][2]*packScale))
+  const size=min+Math.floor(random()*(max-min+1))
+  const pack={vxSkitter:1,vxClaw:1,vxSpine:1,vxGuard:1}
+  if(limit===95)pack.vxSiege=stage
+  if(limit===100)pack.vxMother=1
+  for(let i=Object.values(pack).reduce((a,b)=>a+b,0);i<size;i++){
+    let ticket=random()*100
+    for(const [j,weight] of weights.entries()){
+      ticket-=weight
+      if(ticket<0){pack[escorts[j]]++;break}
+    }
+  }
+  return {name,size,pack,angle:random()*Math.PI*2}
 }
 
 // Each wave holds a time, a warning and pairs of species keys and counts.
@@ -58,7 +228,9 @@ function motherHp(colony){
 const waves = [
   [10,'Scouts inbound',[['vxSkitter',24],['vxClaw',4]]],
   [37.5,'Warrior and spine battery',[['vxGuard',1],['vxSpine',3],['vxSkitter',12]]],
-  [72.5,'Siege Behemoth and Broodmother',[['vxSiege',1],['vxMother',1]]]
+  // Place the objective first. A Behemoth cannot claim the only free
+  // landing spot and leave the player with a boss wave missing its boss.
+  [72.5,'Siege Behemoth and Broodmother',[['vxMother',1],['vxSiege',1]]]
 ]
 
 // Each stage adds a set of three attacks. The first two use the
@@ -78,6 +250,9 @@ for(let stage=1;stage<=3;stage++){
   }
   schedules.push(plan)
 }
+// Copy the final wave before adding the royal guard. The smaller planets
+// share the original wave array and must keep their original escorts.
+schedules[3][8][2]=[...waves[2][2],['vxGuard',2]]
 
 // The ground lies in the x and z directions. Height is y. Math.hypot gives
 // the straight-line distance along the ground, ignoring hills.
@@ -116,7 +291,9 @@ export default async function setup(api) {
   // in section 1 is the base rifle's 32 metres in live combat.
   const range=core.eT.rifle?.range
   if(Number.isFinite(range)&&range>0)types.vxSpine[6]=range
-  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')))
+  difficultyRate=core.pu
+  combatRules=core.oK
+  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')),core.gT)
   installArmy(api,core,three)
   showGalaxyEntry()
 }
@@ -153,8 +330,47 @@ function showGalaxyEntry(){
 // took 74 HP. Use the same torso rule as army quills so a head hit can
 // never get a bonus. Armour, bleeding and difficulty still belong to the
 // game. Preserve the original receiver and every other kind of damage.
+// Dropnauts subtracts AP from armour before calculating soak and deflection.
+// Against 14 torso armour a quill leaves four points and a horn leaves zero.
+// Passing AP along with the hit keeps shields, difficulty and wounds in the
+// game's damage pipeline. Subtracting HP here would skip all three.
+const piercing={vxSpine:{ap:10},vxSiege:{ap:14}}
+let combatRules
+const atlasPower='mod:local.deeprefit:vanguard'
+const shieldBypass={quill:.25,horns:.5,charge:.75,acid:.5}
+
+// Atlas spends shield charge inside absorb, after armour and difficulty.
+// Count the charge it spent and any overflow once. For example, a 20 point
+// quill sends 5 to health and 15 to shields. If only 3 charge remains,
+// the original 17 overflow already exceeds 5, so nothing needs changing.
+// Returning the result through absorb keeps wounds, infection and death
+// in the game's hands. Only intercept this hit, since Beyond Mk III can
+// rebind the combat rules when a mission starts.
+function resolveHiveHit(unit,damage,args,attack){
+  const rate=shieldBypass[attack],absorb=combatRules?.absorb
+  if(!rate||unit.armour!==7||typeof absorb!=='function')return damage.apply(unit,args)
+  combatRules.absorb=function(target,amount,source,game,hit){
+    if(target!==unit||source!==args[1])return absorb.apply(this,arguments)
+    const pack=target[atlasPower],before=pack?.charge
+    const overflow=absorb.apply(this,arguments)
+    if(!Number.isFinite(before)||pack.charge>=before)return overflow
+    const spent=before-pack.charge
+    const bypass=Math.max(0,(overflow+spent)*rate-overflow)
+    pack.charge+=bypass
+    if(amount>0)hit.soak=Math.max(0,(hit.soak??1)-bypass/amount)
+    return overflow+bypass
+  }
+  try{return damage.apply(unit,args)}
+  finally{combatRules.absorb=absorb}
+}
+// Vehicle damage reads the attacker's weapon directly. Set it at spawn
+// and when restoring wildlife, before even the first charge can land.
+function armCreature(a){
+  a.faction=hiveKey
+  if(piercing[a.sp])a.w=piercing[a.sp]
+}
 const guarded=new WeakSet()
-function guardQuills(unit){
+function guardHiveHits(unit){
   if(guarded.has(unit)||typeof unit.damage!=='function')return
   const damage=unit.damage
   unit.damage=function(...args){
@@ -167,15 +383,27 @@ function guardQuills(unit){
       // lastShot so nearby soldiers can identify the shooter even when
       // armour absorbs the hit. Hold Fire still belongs to the player.
       source.lastShot=game.time
-      args[3]={...options,zone:'torso'}
+      args[3]={...options,zone:'torso',...piercing.vxSpine}
+    }else if(source?.sp==='vxSiege'){
+      // Preserve the native body zone for both a normal hit and a charge.
+      args[3]={...options,...piercing.vxSiege}
     }
     // Armour can absorb a hit completely. Compare health after the game
     // resolves damage so a blocked quill never sends a soldier to the ward.
     // Wildlife carries a species key. Converted army units carry a faction.
+    // A medic can patch a soldier between two hits in one frame. Account
+    // for that gain before taking the next damage reading, or a large hit
+    // could hide the healing. Sample again afterward so damage stays intact.
+    const reading=fieldHealth.get(this)
+    const sample=reading?.site===game?.site?reading:null
+    if(sample)measureRecovery(this,sample)
     const before=this.hp
-    const result=damage.apply(this,args)
+    const attack=options?.vxAttack??(source?.sp==='vxSpine'?'quill':
+      source?.sp==='vxSiege'?(source.def?.vxRush?'charge':'horns'):null)
+    const result=resolveHiveHit(this,damage,args,attack)
+    if(sample)sample.hp=this.hp
     if(this.hp<before&&!this.dead&&this.id!=null&&game?.squad?.includes(this)&&
-       (Object.hasOwn(types,source?.sp)||source?.faction===hiveKey)){
+       (attack==='acid'||Object.hasOwn(types,source?.sp)||source?.faction===hiveKey)){
       const h=ledger(game.campaign)
       if(h){
         const cases=h.infections??={}
@@ -188,6 +416,72 @@ function guardQuills(unit){
     return result
   }
   guarded.add(unit)
+}
+
+// Store health readings by soldier object. Restoring a save creates new
+// soldiers, so no old reading can be mistaken for a heal in a new mission.
+// Ignore equipment changes, revivals and treatment aboard the ship.
+const fieldHealth=new WeakMap()
+function measureRecovery(u,sample){
+  if(sample.engaged&&active(u)&&!u.downed&&sample.hp>0&&
+     u.maxHp===sample.max&&u.hp>sample.hp){
+    u.hp=sample.hp+(u.hp-sample.hp)*.5
+  }
+  sample.hp=u.hp
+  sample.max=u.maxHp
+}
+
+// Save only timers and squad IDs. Saving the queen object here would also
+// save her target and potentially the whole battlefield. A second splash
+// renews the coating without stacking damage or postponing the next tick.
+function coatWithAcid(g,state,u){
+  if(u.id==null||u.downed)return
+  const burns=state.burns??={}
+  const burn=burns[u.id]??={next:1}
+  burn.left=8
+  const pack=u[atlasPower]
+  if(u.armour===7&&pack)pack.wait=Math.max(pack.wait,5)
+  g.alert?.(u.name+' • Acid burn • 8s','warn',2)
+}
+
+function fieldEffects(g,state,stage,queen,dt){
+  const squad=g.squad||[]
+  if(stage!==3){
+    delete state.burns
+    for(const u of squad)fieldHealth.delete(u)
+    return
+  }
+  const recent=t=>t>0&&t<=g.time&&g.time-t<10
+  const engaged=squad.some(u=>active(u)&&(recent(u.lastShot)||recent(u.lastHit)||state.burns?.[u.id]))
+  for(const u of squad){
+    if(!active(u)||u.downed||u.hp<=0){
+      fieldHealth.delete(u)
+      if(state.burns)delete state.burns[u.id]
+      continue
+    }
+    const previous=fieldHealth.get(u)
+    const sample=previous&&previous.site===g.site&&previous.serial===state.serial?
+      previous:{site:g.site,serial:state.serial}
+    sample.engaged=engaged
+    measureRecovery(u,sample)
+    fieldHealth.set(u,sample)
+    const burn=state.burns?.[u.id]
+    if(!burn)continue
+    // Keep the Atlas timer paused even if armour deflects a tick. After
+    // the last tick the suit handles its own normal five-second delay.
+    const pack=u[atlasPower]
+    if(u.armour===7&&pack)pack.wait=Math.max(pack.wait,5)
+    burn.next-=Math.min(dt,burn.left)
+    burn.left-=dt
+    // A slow frame at 4x may span more than one second. Deliver every
+    // elapsed tick through the same armour and shield rules as a spit.
+    while(burn.next<=1e-7&&active(u)&&!u.downed&&u.hp>0){
+      burn.next+=1
+      u.damage(16,queen,g,{zone:'torso',ap:14,vxAttack:'acid'})
+      g.fx?.flash?.(u.pos.x,(u.pos.y??0)+1,u.pos.z,.6,0x99ff33)
+    }
+    if(burn.left<=1e-7||u.dead||u.downed)delete state.burns[u.id]
+  }
 }
 
 // Seeing a tile and acquiring a target use two different distances.
@@ -206,7 +500,7 @@ function quillReach(g,a,target){
 // The game exports its wildlife table under the short name za. We call it
 // species here. Start with the wild dog's chase and attack rules, then
 // replace the fields that differ for each creature.
-export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
+export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spawnDrone=null) {
   if(species?.wildDog?.temper!=='hostile'||!Object.isExtensible(species)||!T.ag||!T.J)
     throw Error('Voraxis Hive needs compatible wildlife and rendering modules')
   const boosted={}, definitions={}
@@ -222,9 +516,44 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
     // multiplying the same bonus again on every update.
     boosted[id]={...def,speed:[1.2,run*.75,run*1.18],bite:bite*.8}
   }
-  definitions.vxCore.speed=[0,0,0]
-  definitions.vxCore.sight=0
-  const rush={...definitions.vxSiege,speed:[1,3,12],damage:44}
+  for(const id of ['vxCore',...airCastes]){
+    definitions[id].speed=[0,0,0]
+    definitions[id].sight=0
+  }
+  const rush={...definitions.vxSiege,speed:[1,3,12],damage:44,vxRush:true}
+  // The saved role identifies the real queen even when several mothers
+  // share one battlefield. Give her a separate definition so a guard or
+  // army carrier never inherits the Hive World title or crown.
+  const hiveQueen={...definitions.vxMother,name:bossName({stage:3}),hp:hiveQueenHp}
+  // Native "home" movement uses the walking speed and follows the nav grid.
+  // Give retreating mothers their running speed without making them faster
+  // when they advance. Only the crowned mother's defensive bite hits for 32.
+  const retreat=new Map([definitions.vxMother,hiveQueen,definitions.vxGuard,boosted.vxGuard]
+    .map(def=>[def,{...def,speed:[def.speed[2],...def.speed.slice(1)]}]))
+  const cornered={...hiveQueen,damage:32}
+  function moveTo(a,goal){
+    a.think=.5
+    a.target=null
+    if(!goal){
+      a.state='alert'
+      a.path=null
+      a.v=0
+      return
+    }
+    if(a.state!=='home'||Math.hypot(goal.x-a.tx,goal.z-a.tz)>3){
+      a.path=null
+      a.repath=0
+    }
+    a.state='home'
+    a.tx=goal.x
+    a.tz=goal.z
+  }
+  function markQueen(a,colony){
+    a.vxSerial=colony.serial
+    a.vxCrowned=colony.stage===3
+    a.def=a.vxCrowned?hiveQueen:definitions.vxMother
+    a.name=a.def.name
+  }
   const brace={...definitions.vxSiege,speed:[1,2,.1]}
   const quills=new WeakMap()
   // This state belongs to the current mission. Defaults come first so a
@@ -248,11 +577,52 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
   // 4. Special attacks and squad bonuses
   // Only count active Hive creatures. A frozen animal belongs to an area
   // the game has stopped simulating for now.
-  function fight(g,w,dt,canSpawn){
+  function fight(g,w,dt,canSpawn,stage){
     const hive=w.W.list.filter(a=>a.alive && !a.frozen && !a.hidden && Object.hasOwn(types,a.sp))
     const leader=hive.find(a=>a.sp==='vxGuard')
+    const queen=hive.find(a=>a.vxCrowned&&!a.leaving)
+    fieldEffects(g,state,stage,queen,dt)
+    const threats=(g.squad||[]).filter(active)
+    const closest=a=>threats.reduce((best,u)=>!best||distance(a,u)<distance(a,best)?u:best,null)
+    const intruder=queen&&closest(queen)
+    // Skyreavers fly under the drone controller. The other creatures
+    // live in the wildlife list, which also contains stationary defences.
+    // Resolve the queen first, regardless of spawn order. Her saved
+    // digestion timer belongs to the assault, just like the nest.
+    if(queen&&queen.vxSerial===state.serial&&queen.role===bossRole(state)){
+      regenerate(queen,dt)
+      feed(g,queen,queen.sp,state.defense??={},dt,canSpawn&&intruder?hive:[])
+    }
+    for(const a of g.drones||[])if(a.sp==='vxSkyreaver'&&!a.frozen&&!a.dead){
+      regenerate(a,dt)
+      feed(g,a,a.sp,a,dt,hive)
+    }
     for(const a of hive){
-      if(a.sp==='vxCore'){
+      if(a.leaving||!a.alive||a.dead)continue
+      if(a!==queen&&a.sp!=='vxCore'&&!airCastes.includes(a.sp)){
+        regenerate(a,dt)
+        feed(g,a,a.sp,a.vxSerial!=null?(state.defense??={}):a,dt,hive)
+      }
+      if(a.sp==='vxGuard'&&intruder&&distance(a,queen)<24){
+        // Intercept the closest threat. Stay between it and the queen
+        // instead of following a decoy halfway across the battlefield.
+        const d=distance(queen,intruder)
+        const base=a!==leader&&distance(a,leader)<24?boosted.vxGuard:definitions.vxGuard
+        a.think=.5
+        if(d<=11){
+          a.def=base
+          a.state='chase'
+          a.target=intruder
+        }else{
+          a.def=retreat.get(base)
+          const x=(intruder.pos.x-queen.pos.x)/d,z=(intruder.pos.z-queen.pos.z)/d
+          const side=a===leader?2:-2
+          const goal={x:queen.pos.x+8*x-side*z,z:queen.pos.z+8*z+side*x}
+          moveTo(a,Math.hypot(goal.x-a.pos.x,goal.z-a.pos.z)>1?goal:null)
+        }
+        continue
+      }
+      if(a.sp==='vxCore'||airCastes.includes(a.sp)){
         a.think=3600
         a.path=a.target=null
         a.state='graze'
@@ -285,8 +655,46 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         }
         a.def=state.charge>10?brace:state.charge>8?rush:definitions.vxSiege
       } else if(a.sp==='vxMother'){
-        if(canSpawn && (state.hatch-=dt)<=0){
-          state.hatch=hatchSeconds
+        const t=closest(a),base=a.vxCrowned?hiveQueen:definitions.vxMother
+        a.def=base
+        const memory=a.vxSerial!=null?(state.defense??={}):(a.vxDefense??={})
+        // Only the crowned queen spits. Use the same visibility check
+        // as quills for the initial splash. Inside biting distance
+        // she has to choose her jaws instead of stacking both attacks.
+        if(a.vxCrowned&&!a.leaving&&t&&g.squad.includes(t)){
+          memory.acid=Math.max(0,(memory.acid??3)-dt)
+          const d=distance(a,t)
+          if(!memory.acid&&d>base.reach&&d<=quillReach(g,a,t)&&
+             g.nav.los(a.pos.x,a.pos.z,t.pos.x,t.pos.z)&&typeof t.damage==='function'){
+            memory.acid=6
+            a.lastShot=g.time
+            g.fx?.flash?.(a.pos.x,(a.pos.y??0)+2,a.pos.z,1.5,0x99ff33)
+            g.fx?.flash?.(t.pos.x,(t.pos.y??0)+1,t.pos.z,1,0x99ff33)
+            coatWithAcid(g,state,t)
+          }
+        }
+        const plan=t&&broodPlan(a,t,memory,hive,dt)
+        if(plan){
+          a.think=.5
+          // Let the game's bite routine handle contact, including armour
+          // and line of sight. Move again as soon as the bite is on cooldown.
+          if(plan.close&&a.bite<=0&&g.nav.los(a.pos.x,a.pos.z,t.pos.x,t.pos.z)){
+            if(a.vxCrowned)a.def=cornered
+            a.state='chase'
+            a.target=t
+          }else{
+            a.bite=Math.max(0,(a.bite||0)-dt)
+            if(!plan.advance)a.def=retreat.get(base)
+            moveTo(a,plan.goal)
+          }
+        }
+        // A garrison mother guards a numbered slot. Hatching extra guards
+        // would make the displayed head count misleading.
+        if(a.role?.startsWith?.('vxPost-')||!canSpawn)continue
+        const interval=plan?.interval??hatchSeconds
+        state.hatch=Math.min(state.hatch,interval)-dt
+        if(plan?.alarm||state.hatch<=0){
+          state.hatch=interval
 
           // For example, 40 active Skitterlings leave room for two more.
           // Refresh the target list so soldiers can spot the new arrivals.
@@ -354,19 +762,102 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       const role=prefix+i
       if(lost.includes(i)||living.has(role))return
       for(const a of w.W.spawnAround(sp,x,z,1,{role,spread:i?12:0})){
-        a.faction=hiveKey
+        armCreature(a)
+        guardHealth(a,colony.stage)
         spawned=true
       }
     })
     if(spawned)g.invalidateTargets?.()
   }
+  // Try the same sixteen approaches for a relief pack and a boss wave.
+  // A generator lets either caller try another direction when the wildlife
+  // system rejects a whole pack, without placing it on top of a soldier.
+  function* approaches(nav,squad,rotation){
+    const p=squad[0].pos
+    for(let i=0;i<16;i++){
+      const angle=i*2.4+rotation
+      const cell=nav.nearestFree(p.x+52*Math.sin(angle),p.z+52*Math.cos(angle),5)
+      if(!cell)continue
+      const x=nav.minX+cell[0]+.5,z=nav.minZ+cell[1]+.5
+      if(squad.every(u=>Math.hypot(x-u.pos.x,z-u.pos.z)>=44))yield {x,z}
+    }
+  }
+
+  // The longer comments here explain why two clocks exist. A player can
+  // hold a cleared site under attack without losing credit for the spire.
+  // The local clock travels with the site save and runs while troops are
+  // exposed, including during pickup. Only the campaign can rebuild a post.
+  function reinforce(g,w,colony,squad,dt,base=false){
+    // Founding a settlement replaces the short extraction countdown. Roll
+    // the next delay just once and save it with the site. Rolling on each
+    // frame would make almost every attack arrive at the ten-minute mark.
+    const pop=base?Math.floor(g.site.colony?.pop??g.fob?.colony?.pop??0):0
+    const band=bandFor(pop),[low,high,scale]=pressure[band]
+    const interval=()=>base?low+Math.floor(Math.random()*(high-low+1)):120
+    if(!!state.baseDefence!==base){
+      state.baseDefence=base
+      delete state.pendingRelief
+      delete state.reliefLeft
+    }
+    // Carry the remaining fraction of the original roll across growth,
+    // losses and reloads. Rebuilding housing can't restart the clock.
+    if(base&&state.reliefLeft>0&&!state.pendingRelief&&band!==(state.band??0)){
+      state.reliefLeft*=high/pressure[state.band??0][1]
+    }
+    state.band=band
+    state.reliefLeft=(state.reliefLeft??interval())-dt
+    if(state.reliefLeft>0)return
+    state.reliefLeft=2.5
+    // Limit living attackers so an unreachable pack cannot fill the map.
+    // Use ordinary encounter roles. Their deaths cannot count as a second
+    // garrison clear, and no pack can accidentally create a purge objective.
+    const stage=colony.stage
+    // Save the roll while waiting for room or clear ground. A retry should
+    // not replace a rare brood assault with a different pack every 2.5 s.
+    const wave=state.pendingRelief??=rollRelief(stage,Math.random,pop,tuning(ledger(g.campaign),'packScale'))
+    const living=w.W.list.filter(a=>a.alive&&a.role==='enc'&&Object.hasOwn(types,a.sp)).length
+    if(living+wave.size>Math.max(wave.size,2*Math.round(reliefSizes[stage][1]*scale)))return
+
+    // Separate the centres by at least 60 m. The first three directions
+    // spiral around the squad. Near the map edge use whichever lanes fit.
+    const fronts=[]
+    for(const point of approaches(g.nav,squad,wave.angle)){
+      if(fronts.every(p=>Math.hypot(p.x-point.x,p.z-point.z)>=60))fronts.push(point)
+      if(fronts.length===(stage===3?3:2))break
+    }
+    if(!fronts.length)return
+    let count=0
+    for(const [sp,n] of Object.entries(wave.pack)){
+      // Split each caste as evenly as possible. Carry failed placements
+      // to the next lane so a blocked flank does not cancel the attack.
+      let left=n
+      for(let i=0;i<fronts.length&&left;i++){
+        const {x,z}=fronts[i]
+        const amount=Math.ceil(left/(fronts.length-i))
+        for(const a of w.W.spawnAround(sp,x,z,amount,{role:'enc',spread:11})){
+          armCreature(a)
+          guardHealth(a,stage)
+          left--
+          count++
+        }
+      }
+    }
+    if(!count)return
+    state.reliefCount=(state.reliefCount||0)+1
+    state.reliefLeft=interval()
+    delete state.pendingRelief
+    g.invalidateTargets?.()
+    g.alert?.('Voraxis '+wave.name+' • '+count+' inbound'+(base?' • Defend the settlement!':' • Outpost remains cleared.'),'warn',5)
+  }
   const system={
     ...campaign,
     name:'hive',
-    siteLoaded(g,data){reset(data?.ext?.[system.name])},
-    liveRestore(g,data){reset(data)},
+    airThreats(g,craft){return intercept(g,wildlife()?.W,craft)},
+    siteLoaded(g,data){reset(data?.ext?.[system.name]);prepareFood(g)},
+    liveRestore(g,data){reset(data);prepareFood(g)},
     snapshot:save,liveSnapshot:save,
     update(g,dt){
+      prepareFood(g)
       const w=wildlife()
       if(!g.site||!g.scene||!g.nav||w?.W?.game!==g||!w.rigs)return
 
@@ -384,7 +875,11 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
 
       // A planet can be infected again. A new serial number starts fresh waves
       // even when the player returns to a site saved during an earlier outbreak.
-      const changed=colony&&(state.serial!==colony.serial||state.gate!==(colony.gate||0))
+      tendDefences(g,w,colony,spawnDrone)
+      const base=g.site.mode==='outpost'
+      // Regrowth elsewhere changes the boss gate, not the settlement's
+      // defences. Only a new infection should restart a base's countdown.
+      const changed=colony&&(state.serial!==colony.serial||!base&&state.gate!==(colony.gate||0))
       // Only active outposts block the assault. The clock for the
       // 3/6/9 waves must not run while the player fights the garrison.
       const locked=colony&&!unlocked(colony)
@@ -395,34 +890,44 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       }
       let mother=false
       for(const a of w.W.list)if(Object.hasOwn(types,a.sp)){
-        a.faction=hiveKey
+        armCreature(a)
+
+        if(colony&&(a.role?.startsWith?.('vxPost-')||(a.sp==='vxSiege'||locked&&a.sp==='vxMother')&&a.role==='enc'))guardHealth(a,colony.stage)
         if(a.sp==='vxMother' && a.alive && !a.leaving){
           // Wildlife saves the role string. Recover the colony number from it so
           // a restored Broodmother can still trigger the purge in section 13.
           if(colony && !locked && a.role===bossRole(colony)){
             mother=true
-            a.vxSerial=colony.serial
+            markQueen(a,colony)
             // Wildlife restores current health, but rebuilds the maximum
             // from the species table. Restore only the bar's denominator.
             // Using the saved maximum also keeps a wounded boss wounded
             // if her planet advances a stage during this encounter.
-            a.maxHp=state.motherMax??motherHp(colony)
+            a.maxHp=state.motherMax??bossHp(colony)
           }
         }
       }
       const squad=g.squad?.filter(active)||[]
-      for(const unit of squad)guardQuills(unit)
-      const eligible=squad.length && g.L && !g.L.underground && !g.L.sealed &&
-        g.site.mode!=='outpost' && !g.extracting && !g.waveLive
-      fight(g,w,dt,eligible && (!strategic||colony&&!locked))
+      for(const unit of squad)guardHiveHits(unit)
+      const exposed=squad.length && g.L && !g.L.underground && !g.L.sealed && !g.waveLive
+      const eligible=exposed && !base && !g.extracting
+      fight(g,w,dt,eligible && (!strategic||colony&&!locked),colony?.stage)
       if(strategic&&!colony)return
+      if(base){
+        if(colony&&exposed&&g.site.status!=='lost')reinforce(g,w,colony,squad,dt,true)
+        return
+      }
       if(locked){
-        if(!eligible)return
         const n=g.site.vxPost
-        if(n&&!colony.cleared.includes(n))defend(g,w,colony,n,squad,dt)
+        if(n&&colony.cleared.includes(n)){
+          if(exposed)reinforce(g,w,colony,squad,dt)
+          return
+        }
+        if(!eligible)return
+        if(n)defend(g,w,colony,n,squad,dt)
         else if(!state.warned){
           state.warned=true
-          g.alert?.('Broodmother locked • '+colony.cleared.length+'/'+required(colony)+' cleared. Choose a Voraxis Outpost in Site List.','info',8)
+          g.alert?.(bossName(colony)+' locked • '+colony.cleared.length+'/'+required(colony)+' cleared. Choose a Voraxis Outpost in Site List.','info',8)
         }
         return
       }
@@ -445,32 +950,31 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
       const wave=state.replace?waves[2]:plan[state.wave]
       const due=state.replace?state.retry:wave[0]
       if((state.elapsed+=dt)<Math.max(due,state.retry))return
-      const nav=g.nav,p=squad[0].pos
       state.retry=state.elapsed+2.5
 
       // Try sixteen directions around the first deployed soldier. Convert the
       // navigation grid cell back to world coordinates. Adding half a cell
       // puts the spawn center in the middle of the square.
-      for(let i=0;i<16;i++){
-        const angle=i*2.4+state.wave*2.1
-        const cell=nav.nearestFree(p.x+52*Math.sin(angle),p.z+52*Math.cos(angle),5)
-        if(!cell)continue
-        const x=nav.minX+cell[0]+.5,z=nav.minZ+cell[1]+.5
-        if(squad.some(u=>Math.hypot(x-u.pos.x,z-u.pos.z)<44))continue
+      for(const {x,z} of approaches(g.nav,squad,state.wave*2.1)){
         let count=0
         for(const [sp,n] of wave[2]){
-          if(colony && sp==='vxSiege' && (colony.stage<3||state.replace))continue
+          if(colony && sp!=='vxMother' && state.replace)continue
           const boss=colony && sp==='vxMother'
 
           // Scale only the Skitterling count. A group of 24 becomes eight,
           // 16 or 24 as the colony grows. Math.ceil rounds fractions up.
           const amount=colony && sp==='vxSkitter'?Math.ceil(n*colony.stage/3):n
           const batch=w.W.spawnAround(sp,x,z,amount,{role:boss?bossRole(colony):'enc',spread:11})
+          // If terrain blocks the mother, skip her escort and try the
+          // next approach. No wave counter or alert changes until she
+          // actually exists. A blocked escort cannot duplicate her.
+          if(sp==='vxMother'&&!batch.length)break
           for(const a of batch){
-            a.faction=hiveKey
+            armCreature(a)
+            if(colony&&sp==='vxSiege')guardHealth(a,colony.stage)
             if(boss){
-              a.vxSerial=colony.serial
-              state.motherMax=motherHp(colony)
+              markQueen(a,colony)
+              state.motherMax=bossHp(colony)
               a.hp=a.maxHp=state.motherMax
             }
           }
@@ -482,7 +986,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null) {
         state.wave++
         if(colony&&state.wave===total)state.finalWave=total
         g.invalidateTargets?.()
-        const warning=state.wave===total?'Kill the Broodmother to purge this planet':wave[1]
+        const warning=colony&&state.wave===total?'Kill the '+bossName(colony)+' to purge this planet':wave[1]
         const message=colony?levels[colony.stage]+' • Wave '+state.wave+'/'+total+' • '+warning:wave[1]
         g.alert?.('Voraxis Hive • '+message,'warn',5)
         break
@@ -554,7 +1058,42 @@ class Brood {
       return mesh
     }
     const head=joint(body,0,.04,.55)
-    if(id==='vxCore'){
+    // The crest follows the head when she bites. The same model slot can
+    // draw a regular mother later, so put() resets both size and visibility.
+    let crest
+    if(id==='vxMother'){
+      crest=joint(head,0,.28,.16)
+      crest.visible=false
+      for(let i=-2;i<=2;i++){
+        const h=1.05-Math.abs(i)*.17
+        piece(crest,2,i*.21,h*.42,0,.13,h,.14,-.38,-i*.32,true)
+        piece(crest,4,i*.18,.14,.09,.095,.14,.1)
+      }
+    }
+    if(id==='vxSkyreaver'){
+      piece(body,0,0,0,0,.36,.28,.88)
+      piece(head,4,0,.06,.18,.25,.18,.36)
+      for(const side of [-1,1]){
+        const wing=joint(body,side*.23,.12,0)
+        arms.push(wing)
+        for(let i=0;i<4;i++){
+          piece(wing,i===0?1:3,side*(.78-.11*i),0,.32-i*.24,.84-i*.11,.065,.21)
+        }
+        piece(wing,2,side*1.45,0,.24,.09,.58,.1,0,-side*1.7,true)
+        piece(body,2,side*.14,0,-.92,.08,.85,.09,-1.9,0,true)
+      }
+    }else if(id==='vxSporePod'||id==='vxLance'){
+      const lance=id==='vxLance'
+      piece(body,0,0,-.25,0,.94,.56,.94)
+      piece(body,3,0,.55,0,.41,1.15,.41)
+      for(let j=0;j<6;j++){
+        const x=Math.sin(j*Math.PI/3),z=Math.cos(j*Math.PI/3)
+        piece(body,1,x*.58,0,z*.58,.29,.95,.29,-z*.44,x*.44,true)
+        if(lance)piece(body,2,x*.31,1.4,z*.31,.17,1.65,.17,z*.13,-x*.13,true)
+        else piece(body,4,x*.43,1.03,z*.43,.34,.44,.34)
+      }
+      piece(body,4,0,1.51,0,.24,.65,.24)
+    }else if(id==='vxCore'){
       // A stationary ring of chitin surrounds a bright central spore sac.
       // Reuse the creature rig so fog, health bars and cleanup work here too.
       piece(body,0,0,-.48,0,1.45,.58,1.45)
@@ -653,7 +1192,7 @@ class Brood {
       root.add(strip)
       return strip
     })
-    const slot={root,body,head,legs,arms,tail,dart,track,fill,width}
+    const slot={root,body,head,crest,legs,arms,tail,dart,track,fill,width}
     this.slots.add(slot)
     this.scene.add(root)
     return slot
@@ -662,9 +1201,13 @@ class Brood {
   // 8. Turning game movement into animation
   // The game tells us whether this animal is visible through the fog.
   // Hide the whole model before skipping any animation work.
-  put({root,body,head,legs,arms,tail,dart,track,fill,width},a,visible,attached=false){
+  put({root,body,head,crest,legs,arms,tail,dart,track,fill,width},a,visible,attached=false){
     root.visible=visible
     if(!visible)return
+    if(crest){
+      crest.visible=!!a.vxCrowned
+      root.scale.setScalar(types.vxMother[7]*(crest.visible?1.25:1))
+    }
     // Wildlife stores maximum health in the species definition. Army
     // creatures copy the living unit's current and maximum HP below.
     // Sprite centres use fractions of their own width. Dividing by the
@@ -686,7 +1229,14 @@ class Brood {
       root.position.set(x,(a.y||0)+(this.gy?.(x,z)||0),z)
       root.rotation.y=a.yaw
     }
-    if(a.sp==='vxCore'){
+    if(a.sp==='vxSkyreaver'){
+      body.position.y=(attached?0:2.1)+.2*Math.sin(a.age*3)
+      arms.forEach((wing,i)=>wing.rotation.z=(i?1:-1)*(.22+.55*Math.sin(a.age*11)))
+      track.position.y=fill.position.y=attached?1:3.1
+      return
+    }
+    if(a.sp==='vxCore'||airCastes.includes(a.sp)){
+      track.position.y=fill.position.y=a.sp==='vxCore'?2.45:3.25
       root.rotation.y=0
       body.position.y=.81-a.death*.65
       body.scale.y=(1-a.death*.8)*(1+.03*Math.sin(a.age*2))
@@ -744,7 +1294,7 @@ const faction={
 }
 
 // Dropnauts sends campaign seconds, including changes in game speed.
-// Keep the tuning values in minutes so 60 means one hour in the nest
+// Keep the tuning values in minutes so 60 means one hour in the Spore stage
 // itself. The 150-second maintenance check only handles territory,
 // protection and retries when a finished Ark has no destination.
 const minute=60, interval=150
@@ -788,9 +1338,22 @@ function treatInfections(h,c,g){
     }
   }
 }
-const sporesTime=30*minute, nestTime=60*minute, arkTime=120*minute
+// These are three separate waits. A first colony takes one hour to
+// build a nest and two more to mature. The whole faction then shares
+// one four-hour production line, regardless of its number of planets.
+const sporesTime=60*minute, nestTime=120*minute, arkTime=240*minute
 const arkClass='local.voraxis:sporeArk'
 const levels=['','Spores','Nest','Hive world']
+// Store only the two choices in this campaign's existing Hive record.
+// Earlier saves have neither field. The middle value preserves their
+// original balance. Read a choice when creating a timer or rolling a pack
+// so changing it cannot reroll an attack or reset a countdown in progress.
+const choices=[.75,1,1.25]
+const tuning=(h,key)=>choices.includes(h?.[key])?h[key]:1
+const clockText=t=>{
+  const seconds=Math.max(0,Math.ceil(t))
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
 const protectedHolding=p=>p.start||p.held==='player'||p.ward?.faction==='player'||
   p.sites?.some(s=>s.status!=='lost'&&(s.mode==='outpost'||s.outpost))
 const safeWorld=p=>protectedHolding(p)||
@@ -799,7 +1362,7 @@ const landable=p=>p.sites?.some(s=>!s.orbitSite&&!['outpost','route'].includes(s
 // Each colony keeps its own queue in the save. A stage change adds
 // new targets without taking away victories on the existing ones.
 const required=a=>3*2**(a.stage-1)
-const rebuildTime=60*minute
+const rebuildTime=30*minute
 const unlocked=a=>(a.cleared?.length||0)>=required(a)
 const postLabel=n=>'Voraxis Outpost '+String(n).padStart(2,'0')
 const bossRole=a=>'vx'+a.serial+'-boss-'+(a.gate||0)
@@ -808,13 +1371,29 @@ const postRole=(a,n)=>'vxPost-'+a.serial+'-'+n+'-'+(a.rebuilds?.[n]||0)+'-'
 // existing guard keeps its slot. For example, if the squad kills Skitterling
 // number 4 and leaves, its slot is still empty when the planet becomes a
 // Nest. Inserting new guards at the front would give that loss to a different
-// creature. Keeping the original twelve slots also protects older saves.
+// creature. Keep the previous layout for recognising guards already alive
+// in an older save. A slot can only count once, regardless of species.
 // Spawning and kill counting both read this table so they agree on the
 // final target even when the infestation grows during a fight.
 const spores=['vxCore','vxGuard','vxClaw','vxClaw',...Array(8).fill('vxSkitter')]
 const nest=[...spores,'vxGuard','vxClaw','vxClaw','vxSpine','vxSpine',...Array(6).fill('vxSkitter')]
 const hiveWorld=[...nest,'vxGuard','vxClaw','vxClaw','vxSpine','vxSiege',...Array(6).fill('vxSkitter')]
-const garrisons={1:spores,2:nest,3:hiveWorld}
+const oldGarrisons={1:spores,2:nest,3:hiveWorld}
+// Trade three early Skitterlings for the missing castes. Move a later
+// Spinecaster and Behemoth forward instead of doubling their numbers.
+const mixedSpore=['vxCore','vxGuard','vxClaw','vxClaw','vxSpine','vxSiege','vxMother',...Array(5).fill('vxSkitter')]
+const mixedNest=[...mixedSpore,'vxGuard','vxClaw','vxClaw','vxSpine',...Array(7).fill('vxSkitter')]
+const mixedWorld=[...mixedNest,'vxGuard','vxClaw','vxClaw','vxSpine',...Array(7).fill('vxSkitter')]
+const garrisons={1:mixedSpore,2:mixedNest,3:mixedWorld}
+
+// Early drops should meet the whole roster without fighting a full
+// 800 HP siege beast. Use a ceiling so reloading never heals a survivor.
+// Only numbered guards use the smaller Broodmother health pool.
+function guardHealth(a,stage){
+  const cap=a.sp==='vxSiege'?[0,200,400,800][stage]:
+    a.sp==='vxMother'?[0,120,180,240][stage]:0
+  if(cap){a.maxHp=cap;a.hp=Math.min(a.hp,cap)}
+}
 const ledger=c=>c?.factions?.[hiveKey]?.brood
 
 // 10. Joining the war and starting the first outbreak
@@ -825,9 +1404,12 @@ export function campaignLayer(api,core,T,space=()=>null){
   // Range sets the furthest shot. The preferred distance tells the pilot
   // where to settle. Closing to 540 lets shorter-range defenders shoot back
   // even though the Ark can open fire from 850 on its way in.
+  // The extra hull lets a slow Ark survive the approach. Speed and turn
+  // sit between a frigate and a mothership. Keeping the three guns the
+  // same gives defenders more time to fire without increasing burst damage.
   if(ready)ships[arkClass]={
     name:'Voraxis Spore Ark',prop:arkClass,bbox:[104,28,58],
-    hp:850,speed:58,turn:.46,ai:'standoff',pref:540,evasion:.06,
+    hp:1700,speed:30,turn:.20,ai:'standoff',pref:540,evasion:.06,
     gun:{range:850,dmg:9,rof:.85,acc:.5,guns:3},salvage:65,bounty:90,rep:3
   }
 
@@ -888,7 +1470,7 @@ export function campaignLayer(api,core,T,space=()=>null){
 
     // Every new outbreak gets a unique number, even on a previously purged
     // planet. Section 13 checks it before accepting a Broodmother kill.
-    h.worlds[p.id]={stage:1,left:sporesTime,serial:++h.serial}
+    h.worlds[p.id]={stage:1,left:sporesTime*tuning(h,'durationScale'),serial:++h.serial}
     posts(p,h.worlds[p.id])
     note(c,s,p,'Spores detected on '+p.name+' in '+s.name+'. Clear 3 Voraxis outposts to reach the Broodmother. Ctrl+Shift+H tracks progress.')
   }
@@ -948,6 +1530,7 @@ export function campaignLayer(api,core,T,space=()=>null){
   }
   function init(c){
     if(!c?.war||!c.factions||!c.systems?.length)return
+    prepareDirector()
     const row=c.factions[hiveKey]??={log:[],tributes:0}
 
     // Join once, at war with the existing members. Turning off conventional
@@ -989,10 +1572,33 @@ export function campaignLayer(api,core,T,space=()=>null){
         }
         h.fastTimers=true
       }
-      for(const a of Object.values(h.worlds)){
-        if(a.stage===3)h.arkWait??=arkTime
-        else a.left??=a.stage===1?sporesTime:nestTime
+      // The older migration above brings every timer up to 0.7.1.
+      // Version 1.0 doubles only growth and production. A nest with
+      // 15 of its old 60 minutes left should still be 75% complete,
+      // so it now has 30 of 120 left. Record that conversion on the
+      // campaign, since both initialization and loading can run here.
+      // A ready Ark stays ready. A ship already en route has its own
+      // arrival clock and keeps the time the player saw before saving.
+      if(!h.spreadVersion){
+        for(const a of Object.values(h.worlds)){
+          if((a.stage===1||a.stage===2)&&a.left!=null)a.left*=2
+        }
+        if(h.arkWait!=null)h.arkWait*=2
+        h.spreadVersion=1
       }
+
+      // From 0.9.8 only outposts rebuild faster. Preserve the fraction
+      // of the interval left, so 20 minutes out of 60 becomes 10 out
+      // of 30. Save the interval once per campaign so repeated loads
+      // cannot shorten the same countdown again.
+      const previousRebuild=h.rebuildInterval??60*minute
+      for(const a of Object.values(h.worlds)){
+        if(a.rebuildLeft!=null&&previousRebuild!==rebuildTime)
+          a.rebuildLeft*=rebuildTime/previousRebuild
+        if(a.stage===3)h.arkWait??=arkTime*tuning(h,'durationScale')
+        else a.left??=(a.stage===1?sporesTime:nestTime)*tuning(h,'durationScale')
+      }
+      h.rebuildInterval=rebuildTime
       for(const s of c.systems)for(const p of s.planets){
         const a=h.worlds[p.id]
         if(a)posts(p,a)
@@ -1000,7 +1606,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       track(c)
       return
     }
-    row.brood={fastTimers:true,worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
+    row.brood={fastTimers:true,spreadVersion:1,rebuildInterval:rebuildTime,worlds:{},claims:{},immune:{},serial:0,clock:0,turn:0}
 
     // Lower scores win. Favor unclaimed worlds and avoid isolated systems
     // where spores would have no travel lanes to follow.
@@ -1093,9 +1699,12 @@ export function campaignLayer(api,core,T,space=()=>null){
   // The founding Ark approaches from deep space. Later flights require a
   // living Hive world, even when their destination is in the same system.
   function launch(c,origin,s,p){
-    const duration=!origin?60:origin.s===s?45:90
+    // Travel is separate from the production line and the speed of a
+    // ship in combat. At 4x a local trip leaves two and a half real
+    // minutes to intercept. Crossing a lane gives the player five.
+    const duration=(!origin||origin.s===s?10:20)*minute
     ledger(c).ark={from:origin?.p.id??null,to:p.id,system:s.id,left:duration,duration}
-    note(c,s,p,'Spore Ark inbound for '+p.name+' in '+duration+'s. Intercept in orbit to prevent infestation.')
+    note(c,s,p,'Spore Ark inbound for '+p.name+' in '+duration/minute+' min. Intercept in orbit to prevent infestation.')
   }
   function landing(c,ark){
     const h=ledger(c),s=c.systems.find(x=>x.id===ark.system)
@@ -1147,7 +1756,7 @@ export function campaignLayer(api,core,T,space=()=>null){
   // 12a. Planet clocks start on arrival, even halfway between two
   // maintenance checks. Only the first mature world starts production.
   // The entire faction shares that timer so ten worlds still launch at
-  // most one spreading Ark every two hours.
+  // most one spreading Ark every four hours at standard settings.
   function advance(c){
     const h=ledger(c)
     const sources=new Set(),bases=[],pool=[]
@@ -1180,14 +1789,14 @@ export function campaignLayer(api,core,T,space=()=>null){
         if(a.stage!==3&&a.left<=0)a.gate=(a.gate||0)+1
         if(a.stage===1&&a.left<=0){
           a.stage=2
-          a.left=nestTime
+          a.left=nestTime*tuning(h,'durationScale')
           posts(p,a)
           note(c,s,p,'A nest has formed on '+p.name+' in '+s.name+'.')
         }else if(a.stage===2&&a.left<=0){
           a.stage=3
           delete a.left
           posts(p,a)
-          h.arkWait??=arkTime
+          h.arkWait??=arkTime*tuning(h,'durationScale')
           if(!protectedHolding(p))occupy(c,s,p,a)
         }
         if(a.stage===3&&!safeWorld(p)&&war.worldHolder(p)===hiveKey){
@@ -1216,7 +1825,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       const origin=bases.find(b=>b.s===s)||bases.find(b=>
         c.lanes.some(pair=>pair.includes(b.s.id)&&pair.includes(s.id)))
       launch(c,origin,s,p)
-      h.arkWait=arkTime
+      h.arkWait=arkTime*tuning(h,'durationScale')
     }
   }
 
@@ -1226,13 +1835,18 @@ export function campaignLayer(api,core,T,space=()=>null){
   api.on('faunaKilled',(animal,killer,g)=>{
     const c=g?.campaign,id=g?.planet?.id,a=ledger(c)?.worlds[id]
     if(!a||!animal||g.site?.orbitSite)return
+    if(airCastes.includes(animal.sp)){
+      disableDefence(g,a,animal)
+      return
+    }
     if(typeof animal.role==='string'&&animal.role.startsWith('vxPost-')){
       const n=g.site?.vxPost
       if(!Number.isInteger(n)||n<1||a.cleared.includes(n)||n>required(a))return
       const prefix=postRole(a,n)
       const slot=Number(animal.role.slice(prefix.length))
       const garrison=garrisons[a.stage]
-      if(animal.role!==prefix+slot||garrison[slot]!==animal.sp)return
+      if(animal.role!==prefix+slot||!Number.isInteger(slot)||slot<0||slot>=garrison.length)return
+      if(garrison[slot]!==animal.sp&&oldGarrisons[a.stage][slot]!==animal.sp)return
       const lost=a.losses[n]??=[]
       if(lost.includes(slot))return
       lost.push(slot)
@@ -1245,7 +1859,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       a.rebuildLeft??=rebuildTime
       g.site.name=postLabel(n)+' (cleared)'
       const message=postLabel(n)+' cleared • '+a.cleared.length+'/'+required(a)+
-        (unlocked(a)?' • Broodmother waves unlocked.':' • Choose another outpost.')
+        (unlocked(a)?' • '+bossName(a)+' waves unlocked.':' • Reinforcements every 2 min. Extract or hold.')
       g.alert?.(message,'info',7)
       const system=c.systems.find(s=>s.planets.some(p=>p.id===id))
       if(system)note(c,system,g.planet,g.planet.name+' • '+message)
@@ -1257,7 +1871,7 @@ export function campaignLayer(api,core,T,space=()=>null){
     const s=c.systems.find(s=>s.planets.some(p=>p.id===id))
     if(s){
       purge(c,s,s.planets.find(p=>p.id===id))
-      g.alert?.('Broodmother dead • Planet purged','info',6)
+      g.alert?.(bossName(a)+' dead • Planet purged','info',6)
     }
   })
   return {
@@ -1277,9 +1891,12 @@ export function campaignLayer(api,core,T,space=()=>null){
     },
     campaignInit:init,campaignLoaded:init,
     campaignUpdate(c,dt,g){
+      prepareDirector()
+      prepareFood(g)
       lostSystem.delete(c)
       if(!ledger(c))init(c)
       const h=ledger(c)
+      if(h)warnHive(c,g,h)
       if(!h||!(dt>0))return
       treatInfections(h,c,g)
       guardDiplomacy(c)
@@ -1296,7 +1913,7 @@ export function campaignLayer(api,core,T,space=()=>null){
         }
 
         // Charge time only to things that already existed at the start
-        // of this step. A newly landed colony gets all thirty minutes.
+        // of this step. A newly landed colony gets its full first stage.
         let due=false
         for(const a of colonies){
           if(a.stage!==3){
@@ -1324,6 +1941,43 @@ export function campaignLayer(api,core,T,space=()=>null){
       track(c)
     }
   }
+}
+
+// 13a. Warn on arrival and on a change in risk. The ship's planet is
+// available before the player chooses a landing site. The deployed party
+// can be on another world, so read its own planet for the stock warnings.
+// Keep these reminders out of the save. On reload the player should see
+// the current danger again even if they dismissed it yesterday.
+const warnings=new WeakMap()
+export function warnHive(c,g,h){
+  if(typeof g?.alert!=='function')return
+  let seen=warnings.get(c)
+  if(!seen)warnings.set(c,seen={})
+  const id=c.ship?.planet,stage=h.worlds[id]?.stage
+  const arrival=stage?id+'-'+stage:null
+  if(arrival&&arrival!==seen.arrival){
+    const p=c.systems.flatMap(s=>s.planets).find(p=>p.id===id)
+    g.alert?.((p?.name||id)+' • '+levels[stage]+' • Air defences • Food −'+foodLoss[stage]+
+      '% • Supplies −'+supplyLoss[stage]+'% • Send food cargo to settlements. Ctrl+Shift+H','warn',10)
+  }
+  seen.arrival=arrival
+  const site=g.site,fob=g.fob
+  if(!fob||!liveLoss(g,foodLoss)){seen.site=null;return}
+  if(seen.site!==site){seen.site=site;seen.food=seen.supply=0}
+  const colony=fob.colony||site.colony
+  const food=colony?.food,drain=(g.rationNeed||0)+(g.colonistNeed||0)-g.food
+  // A temporary FOB pays ration deficits from supply. It does not own
+  // a separate food store. Treat a missing reading as unknown, never zero.
+  const lowFood=Number.isFinite(food)&&drain>0?(food<=0?2:food<=3*drain?1:0):0
+  const lowSupply=Number.isFinite(fob.supply)?(fob.supply<=0?2:fob.supply<=10?1:0):0
+  const lines=[]
+  if(lowFood>seen.food)lines.push((lowFood===2?'Food depleted':'3 min of food or less')+' • Send food as cargo')
+  if(lowSupply>seen.supply)lines.push((lowSupply===2?'Supplies depleted':'Low supplies')+' • Request resupply')
+  if(lines.length)g.alert(site.name+' • '+lines.join(' / '),'warn',8)
+  // A single supply point delivered to an empty base should not make
+  // the next frame repeat the alarm. Rearm only after a real recovery.
+  seen.food=drain<=0||food>4*drain?0:Math.max(seen.food,lowFood)
+  seen.supply=fob.supply>15?0:Math.max(seen.supply,lowSupply)
 }
 
 // 14. Drawing the infestation tracker
@@ -1355,7 +2009,48 @@ function tracker(){
     close.style.cssText='float:right;cursor:pointer;color:white;background:#4a305d;border:0;padding:4px 9px'
     close.onclick=()=>{box.remove();box=null}
     body=document.createElement('div')
-    box.replaceChildren(close,title,body)
+    // Keep the guide outside the countdown rows. A timer redraw must
+    // leave the reader's scroll position and open controls intact.
+    const guide=document.createElement('details')
+    const summary=document.createElement('summary')
+    summary.textContent='Field guide & campaign settings'
+    summary.style.cssText='color:#ffcf91;cursor:pointer;padding:8px 0'
+    guide.replaceChildren(summary)
+    const line=text=>{
+      const row=document.createElement('div')
+      row.textContent=text
+      row.style.cssText='margin:6px 0;color:#e7deed'
+      guide.append(row)
+      return row
+    }
+    for(const [key,label] of [['packScale','Reinforcement size'],['durationScale','Stage and Ark production time']]){
+      const row=line(label+' ')
+      for(const scale of choices){
+        const b=document.createElement('button')
+        b.textContent=Math.round(scale*100)+'%'
+        b.style.cssText='cursor:pointer;margin:2px;color:white;background:#4a305d;border:1px solid #987ea9;padding:4px'
+        const select=(button,selected)=>{
+          button.disabled=selected
+          button.style.background=selected?'#e1adff':'#4a305d'
+          button.style.color=selected?'#22152e':'white'
+          button.style.cursor=selected?'default':'pointer'
+        }
+        select(b,tuning(ledger(current),key)===scale)
+        b.onclick=()=>{
+          ledger(current)[key]=scale
+          for(const other of row.querySelectorAll('button'))select(other,other===b)
+        }
+        row.append(b)
+      }
+    }
+    line('The highlighted choice is active. New rolls only. 100% is standard. Shorter times speed up spread.')
+    line('Send food cargo to permanent settlements. Temporary FOBs use supplies for missing rations. Clear every numbered post before the first one rebuilds.')
+    for(const [sp,notes] of Object.entries(fieldNotes))line(types[sp][0]+' • '+notes[2])
+    line('Skyreaver • Use anti-drone fire. Destroy Spore Spires and Hive Lances before flying in.')
+    line('Hive Broodmother • Look for the crown on wave 9. Kill nearby Skitterlings to deny her 80 HP meals every 3 seconds. Only the final wave mother purges a world.')
+    line('Hive World • Squad healing halved in combat and for 10 seconds afterward.')
+    line('Acid spit • 16 damage per second for 8 seconds, 14 AP. Blocks Atlas recharge and bypasses 50% of shields. Break sight to avoid another hit.')
+    box.replaceChildren(close,title,body,guide)
 
     // Capture keeps delivering moves even when a fast drag leaves the
     // header. Only rebuild the rows during a timer tick. Removing the
@@ -1405,7 +2100,7 @@ function tracker(){
     if(h.ark){
       const a=h.ark,s=current.systems.find(x=>x.id===a.system)
       const name=id=>current.systems.flatMap(x=>x.planets).find(p=>p.id===id)?.name
-      const status=a.battle!=null?'Orbital battle':a.left>0?'Arrival in '+Math.ceil(a.left)+'s':'In orbit'
+      const status=a.battle!=null?'Orbital battle':a.left>0?'Arrival in '+clockText(a.left):'In orbit'
       add('Spore Ark • '+(name(a.from)||'Deep space')+' → '+s?.name+' / '+name(a.to)+' • '+status,'#ffbf78')
       add('Meet the Ark in orbit to stop its spores.','#e1adff')
     }
@@ -1421,8 +2116,8 @@ function tracker(){
       const status=r.stage===3?'Until purged':minutes(r.left)+' to '+levels[r.stage+1]
       const a=r.colony
       const progress=a.cleared.length+'/'+required(a)+' outposts cleared'
-      const next=a.rebuildLeft!=null?' • #'+a.cleared[0]+' rebuilds in '+minutes(a.rebuildLeft):''
-      add(levels[r.stage]+' · '+r.name+' · '+status+' • '+progress+next+(unlocked(a)?' • Broodmother unlocked':''),['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
+      const next=a.rebuildLeft!=null?' • #'+a.cleared[0]+' rebuilds in '+clockText(a.rebuildLeft):''
+      add(levels[r.stage]+' · '+r.name+' · '+status+' • Food −'+foodLoss[r.stage]+'% · Supply −'+supplyLoss[r.stage]+'% • '+progress+next+(unlocked(a)?' • '+bossName(a)+' unlocked':''),['','#bdc5da','#ffcf91','#fa97b2'][r.stage])
     }
     place()
   }
@@ -1442,6 +2137,7 @@ function tracker(){
     // different campaign loads. This avoids rebuilding it every frame.
     const changed=c!==current
     current=c
+    if(box&&changed){box.remove();box=null;return}
     if(box&&(changed||second!==Math.floor(ledger(c)?.clock)))draw()
   }
 }
@@ -1503,7 +2199,8 @@ export function installArmy(api,core,T){
     u.hp=Math.ceil(u.maxHp*health)
     u.speed=def.speed[2]
     u.weapon=u.weaponKey='unarmed'
-    u.w=core.eT.unarmed
+    // Keep the shared unarmed template untouched for other factions.
+    u.w=piercing[sp]?{...core.eT.unarmed,...piercing[sp]}:core.eT.unarmed
     u.ammo=null
     u.grenades=0
     u.fearless=true
@@ -1521,10 +2218,37 @@ export function installArmy(api,core,T){
   // Mark the request during setup and spend it on the first active tick,
   // once the game has finished placing the original unit on the map.
   const spawning=new WeakSet()
+  const formations=new WeakMap()
+  const commandRoles=['runner','raider','marksman','officer','heavy','corpsman']
   function enlist(u,g){
     const a=convert(u,g)
-    if(!spawning.has(g)&&!u.ai?.vxPack)
+    if(!spawning.has(g)&&!u.ai?.vxPack){
       a.pack=a.sp==='vxSkitter'?3:a.sp==='vxClaw'?1:0
+      a.form=true
+    }
+  }
+
+  // Army composition comes from the campaign. A company of runners can
+  // otherwise fight an entire battle without any ranged support. Wait for
+  // the first combat tick so we can see the other slots the game placed.
+  // Fill only gaps in the opening group. Casualties and later reinforcements
+  // must never trigger an endless supply of replacement heavy creatures.
+  function formArmy(u,g){
+    const field=g.scene
+    if(!field||!g.site||!g.spawnEnemy||!g.nav)return
+    let formation=formations.get(field)
+    if(!formation||formation.site!==g.site){
+      formation={site:g.site,seen:new Set()}
+      formations.set(field,formation)
+    }
+    const seen=formation.seen
+    if(seen.size===commandRoles.length)return
+    for(const v of g.units)if(v.side==='hostile'&&belongs(v))
+      seen.add(animals.get(v)?.sp||kind(v.role))
+    // A blocked tile can stop one creature from arriving. Let another
+    // original soldier try from its position, never a spawned companion.
+    for(const role of commandRoles)if(!seen.has(roles[role])&&companions(u,g,role,1))
+      seen.add(roles[role])
   }
 
   // A hatchling belongs beside its mother. Normal reinforcements can be
@@ -1535,7 +2259,7 @@ export function installArmy(api,core,T){
     if(!nav||!g.spawnEnemy||spawning.has(g))return
     // Count live units again for each pack. Two mothers can hatch during
     // the same frame, before either one's next target scan.
-    let room=role==='runner'?36:12
+    let room=role==='runner'?36:role==='raider'?12:1
     for(const v of g.units)if(v.alive&&!v.dead&&belongs(v)&&
       (animals.get(v)?.sp||kind(v.role))===roles[role])room--
     if(room<=0)return
@@ -1553,9 +2277,10 @@ export function installArmy(api,core,T){
         const x=nav.minX+cell[0]+.5,z=nav.minZ+cell[1]+.5
         if(Math.hypot(x-u.pos.x,z-u.pos.z)<1||!nav.los(u.pos.x,u.pos.z,x,z))continue
         if(g.units.some(v=>active(v)&&Math.hypot(v.pos.x-x,v.pos.z-z)<.9))continue
-        g.spawnEnemy(x,z,{mode:'assault',faction:hiveKey,roster:hiveKey,team:u.ai?.team,vxPack:true},role)
-        remaining--
+        const unit=g.spawnEnemy(x,z,{mode:'assault',faction:hiveKey,roster:hiveKey,team:u.ai?.team,vxPack:true},role)
+        if(unit)remaining--
       }
+      return remaining<Math.min(count,room)
     }finally{
       spawning.delete(g)
       g._arrPut=old
@@ -1601,6 +2326,7 @@ export function installArmy(api,core,T){
   }
 
   function battle(u,g,a,dt){
+    if(a.form){a.form=false;formArmy(u,g)}
     if(a.pack){
       const count=a.pack
       a.pack=0
@@ -1616,9 +2342,10 @@ export function installArmy(api,core,T){
       a.scan=.25
     }
     const t=a.target,def=a.def
+    const plan=a.sp==='vxMother'&&t&&broodPlan(u,t,a,g.units.filter(v=>v!==u&&active(v)&&belongs(v)),dt)
     // Hatch through the normal spawn function. Each new Skitterling gets
     // a real battle ID. The cap keeps a long siege from growing forever.
-    if(a.sp==='vxMother'&&t&&(a.hatch-=dt)<=0){
+    if(plan&&((a.hatch-=dt)<=0||plan.alarm)){
       a.hatch=hatchSeconds
       companions(u,g,'runner',hatchCount)
     }
@@ -1628,11 +2355,13 @@ export function installArmy(api,core,T){
     if(a.sp==='vxSiege'&&!a.charge&&clear&&d>8)a.charge=11
     const rushing=a.charge>8&&a.charge<=10
     u.speed=a.charge>10 ? .1 : rushing?12:def.speed[2]*(a.boost?1.18:1)
-    const canHit=clear&&d<=reach
+    if(plan&&plan.advance)u.speed=def.speed[0]
+    const canHit=clear&&d<=reach&&(!plan||a.bite<=0)
     // Infantry stop to aim when they have a target. Give the pathfinder
     // a destination and set the combat target only once we are in reach.
     u.target=canHit?t:null
-    const goal=t?.pos||u.ai?.goal||u.ai?.obj||u.ai?.home
+    const goal=plan?plan.goal:t?.pos||u.ai?.goal||u.ai?.obj||u.ai?.home
+    if(plan&&!goal){u.path=null;a.repath=0}
     if(canHit){
       u.path=null
       u.yaw=Math.atan2(t.pos.x-u.pos.x,t.pos.z-u.pos.z)
@@ -1640,7 +2369,8 @@ export function installArmy(api,core,T){
         a.atk=.001
         a.bite=def.bite*(a.boost ? .8 : 1)
         u.lastShot=g.time
-        t.damage(rushing?44:def.damage,u,g,{zone:'torso'})
+        const vxAttack=a.sp==='vxSpine'?'quill':a.sp==='vxSiege'?(rushing?'charge':'horns'):null
+        t.damage(rushing?44:def.damage,u,g,{zone:'torso',...piercing[a.sp],vxAttack})
       }
     }else if(goal&&(a.repath-=dt)<=0){
       a.repath=.7
@@ -1682,8 +2412,12 @@ export function installArmy(api,core,T){
     if(this.name!==a.def.name||this.ident!==a.identity)identify(this,a)
     if(this.archetype!=='stalker')this.archetype='stalker'
     dress(this,g,a)
-    if(!this.mounted&&!this.boarded&&!this.extracted&&!(this.frozen>g.time))
+    if(!this.mounted&&!this.boarded&&!this.extracted&&!(this.frozen>g.time)){
+      // Heal the actual army unit before copying HP to its visual model.
+      regenerate(this,dt)
+      feed(g,this,a.sp,a,dt,g.units,animals)
       battle(this,g,a,dt)
+    }
   }
 }
 
@@ -1695,9 +2429,9 @@ export function installArmy(api,core,T){
 const fieldNotes={
   vxSkitter:['Swarm scout','Mandibles','Hunts in packs. A single bite is weak, but the pack can surround a wounded soldier.'],
   vxClaw:['Close assault','Scythe claws','Hunts in pairs and strikes from just beyond biting distance.'],
-  vxSpine:['Ranged hunter','Quill shot','Matches base rifle range. Poor visibility forces it closer.'],
+  vxSpine:['Ranged hunter','Quill shot','10 AP at rifle range. Bypasses 25% of Atlas shielding. Poor visibility forces it closer.'],
   vxGuard:['Brood leader','Blade arms','Nearby Hive creatures move faster and attack more often while this Warrior lives.'],
-  vxSiege:['Siege beast','Ramming horns','Braces before a charge. Its horns hit hardest during the rush.'],
+  vxSiege:['Siege beast','Ramming horns','14 AP. Half the damage bypasses Atlas shields, rising to 75% during a charge.'],
   vxMother:['Brood carrier','Crushing jaws','Hatches up to ten Skitterlings at a time. Killing this army brood carrier leaves the planetary nest intact.']
 }
 function identify(u,a){
@@ -1843,3 +2577,375 @@ function arkView(T){
   }}
 }
 
+
+// 18. Feeding a forward operating base on an infested planet
+// These percentages describe the part of each new harvest the Hive spoils.
+// A greenhouse making five food per minute on a Hive world still makes
+// 1.25. The food already sitting in storage belongs to the player.
+// Each row starts at stage zero so a purge restores full output. Keep
+// the two rows separate because a Hive world spoils three quarters of
+// the harvest while its workshops still make half their usual supplies.
+const foodLoss=[0,10,25,75]
+const supplyLoss=[0,10,25,50]
+const productionLoss=(c,p,rates)=> (rates[ledger(c)?.worlds?.[p?.id]?.stage]||0)/100
+const liveLoss=(g,rates)=>g?.site&&g.site.status!=='lost'&&
+  (g.site.mode==='fob'||g.site.mode==='outpost')?productionLoss(g.campaign,g.planet,rates):0
+const foodHooks=new WeakSet(),lastLoss=new WeakMap()
+
+// Wildlife usually leaves its own carcasses. Army encounters also create
+// normal soldier bodies wearing alien models. Recognise both paths, even
+// after the planet is purged. The burial worker treats undefined as
+// "look for a machine" and null as "use the grave". Keep the burial job
+// intact so workers can clear the ground and move on to the next body.
+function refuseHiveMeat(g){
+  for(const worker of g.units||[]){
+    const job=worker.order
+    if(job?.type!=='colonyBurial'||!job.body)continue
+    const body=job.body
+    if(!Object.hasOwn(types,body.sp)&&!belongs(body)&&body.ident?.culture!=='voraxis')continue
+    if(job.vat){job.vatAt=null;job.bury=0;worker.path=null}
+    job.vat=null
+  }
+}
+
+function prepareFood(g){
+  if(!g)return
+  refuseHiveMeat(g)
+  const fob=g.fob
+  // Both the base income and the staffed workshops read prodBonus.
+  // Reduce this multiplier once, before storage limits and upkeep. A
+  // shipment, a refund or an old stockpile never goes through this getter.
+  if(fob){
+    const proto=Object.getPrototypeOf(fob)
+    const bonus=Object.getOwnPropertyDescriptor(proto,'prodBonus')
+    if(bonus?.get&&bonus.configurable&&!supplyHooks.has(proto)){
+      Object.defineProperty(proto,'prodBonus',{...bonus,get(){
+        return bonus.get.call(this)*(1-liveLoss(this.game,supplyLoss))
+      }})
+      supplyHooks.add(proto)
+    }
+  }
+  if(typeof fob?.foodSources==='function'){
+    // The game's foodRate getter calls its prototype directly. Wrapping
+    // that same method lets both the display and the ration calculation
+    // see the same numbers. Never change the shared building definitions.
+    const proto=Object.getPrototypeOf(fob)
+    const owner=proto?.foodSources===fob.foodSources?proto:fob
+    if(!foodHooks.has(owner)){
+      const sources=owner.foodSources
+      owner.foodSources=function(...args){
+        const rows=sources.apply(this,args),loss=liveLoss(this.game,foodLoss)
+        return loss?rows.map(row=>({...row,v:row.v*(1-loss)})):rows
+      }
+      foodHooks.add(owner)
+    }
+    // Dropnauts caches the last half second of production. Discard that
+    // estimate when the stage changes, including a purge during combat.
+    const loss=liveLoss(g,foodLoss)
+    if(lastLoss.get(fob)!==loss){lastLoss.set(fob,loss);g._ratT=0}
+  }
+  prepareDirector()
+}
+const supplyHooks=new WeakSet()
+
+// 18a. Permanent settlements have a separate simulation. Dropnauts calls
+// sitesOpt once per campaign block and checks skipSite before each site,
+// even when there is no squad there. Use those boundaries to lend one
+// colony its production rates. The final site has no next neighbour, so
+// the finally block must return the rates even if a game callback throws.
+let difficultyRate
+function prepareDirector(){
+  const director=globalThis.__director
+  if(typeof director?.sitesOpt!=='function'||foodHooks.has(director))return
+  const options=director.sitesOpt,block=director.campaignBlock
+  let pass
+  if(typeof block==='function')director.campaignBlock=function(...args){
+    const previous=pass
+    previous?.restore?.()
+    pass={}
+    try{return block.apply(this,args)}
+    finally{
+      try{pass.restore?.()}finally{pass=previous}
+    }
+  }
+  director.sitesOpt=function(...args){
+    let opt=options.apply(this,args)
+    if(opt?.parties?.size&&opt.hold)opt=remoteFood(this.campaign,opt)
+    return pass&&opt?settlementRates(this.campaign,opt,pass):opt
+  }
+  foodHooks.add(director)
+}
+
+function settlementRates(c,opt,pass){
+  const worlds=ledger(c)?.worlds
+  const systems=globalThis.window?.__sys
+  const econ=systems?.get?.('difficultyEcon')||systems?.difficultyEcon
+  if(!worlds||econ?.disabled||typeof econ?.campaignUpdate!=='function')return opt
+  const stages=new Map()
+  for(const system of c.systems)for(const planet of system.planets){
+    const stage=worlds[planet.id]?.stage
+    if(!foodLoss[stage])continue
+    for(const site of planet.sites){
+      if(site.mode==='outpost'&&site.outpost&&site.status!=='lost'&&
+         !(site===opt.here&&opt.hereFob))stages.set(site,stage)
+    }
+  }
+  if(!stages.size)return opt
+  // The game caches rates for fields, staff and workshops. Ask its own
+  // difficulty system to recalculate using a private copy. This preserves
+  // preset, faction and research bonuses without editing saved difficulty.
+  const rate=key=>difficultyRate?.(c,key)??c.difficulty?.[key]??1
+  const adjusted=new Map()
+  return {...opt,skipSite(site){
+    pass.restore?.()
+    if(opt.skipSite?.(site))return true
+    const stage=stages.get(site)
+    if(!stage)return false
+    const food=1-foodLoss[stage]/100,supply=1-supplyLoss[stage]/100
+    if(!adjusted.has(stage)){
+      const difficulty={...c.difficulty,foodRate:rate('foodRate')*food,supplyRate:rate('supplyRate')*supply}
+      adjusted.set(stage,Object.assign(Object.create(c),{difficulty}))
+    }
+    // Two sources bypass the cached rates. The base earns a flat income
+    // and the herd contributes food per animal. Only scale their inputs
+    // for this calculation. Leave stocks, cargo and ration costs alone.
+    const post=site.outpost,col=site.colony,herd=col?.herd
+    const base=post.baseRate??post.rate??0
+    const scaledHerd=herd?.n?{...herd,n:herd.n*food}:null
+    pass.restore=()=>{
+      pass.restore=null
+      // Older saves only have rate. Preserve its value as the permanent
+      // base before the game writes this tick's rounded output to rate.
+      // A new colonist can add income during the same step, so retain
+      // any change made after we supplied the temporary multiplier.
+      post.baseRate=base+(post.baseRate-base*supply)
+      if(scaledHerd&&col.herd===scaledHerd)col.herd=herd
+      econ.campaignUpdate(c)
+    }
+    post.baseRate=base*supply
+    if(scaledHerd)col.herd=scaledHerd
+    econ.campaignUpdate(adjusted.get(stage))
+    return false
+  }}
+}
+
+// Away squads use a smaller simulation. This build counts only four
+// producers there. The game combines harvest and consumption in one
+// calculation before it clamps the result at zero. Charging the lost
+// output in that calculation avoids taking anything out of storage twice.
+const remoteYield={camp:1.5,garden:2,greenhouse:5,farmField:3}
+function remoteFood(c,opt){
+  const worlds=ledger(c)?.worlds
+  if(!worlds)return opt
+  const penalties=new Map()
+  for(const system of c.systems)for(const planet of system.planets){
+    const loss=productionLoss(c,planet,foodLoss)
+    if(!loss)continue
+    for(const site of planet.sites){
+      if(site===opt.here||site.mode!=='fob'||site.status==='lost')continue
+      const team=opt.parties.get(site.id)
+      if(!team?.length)continue
+      const people=team.filter(u=>!u.dead).length
+      if(!people)continue
+      let gross=0
+      for(const b of site.state?.structures||[]){
+        if(b.built&&!b.wrecked&&Object.hasOwn(remoteYield,b.kind))gross+=remoteYield[b.kind]
+      }
+      if(gross)penalties.set(site.id,gross*loss/people)
+    }
+  }
+  if(!penalties.size)return opt
+  // The director asks for a party immediately before copying its hold
+  // options. Use private copies for this pass because the original map
+  // and the normal ration rate can also be used by other sites.
+  const parties=new Map(opt.parties),hold={...opt.hold}
+  parties.get=function(id){
+    hold.ration=(opt.hold.ration??.5)+(penalties.get(id)||0)
+    return Map.prototype.get.call(this,id)
+  }
+  return {...opt,parties,hold}
+}
+
+
+// 19. Air defence at an infected landing zone
+// Two castes arrive together at the first sign of spores. Give each
+// its own starting stage so moving a row won't change when it appears.
+// Each row lists slant range, damage, seconds between shots, impact
+// colour and the first infestation stage that can field this defender.
+const airGuns={
+  vxSporePod:[80,12,5,0xb4f550,1],
+  vxSkyreaver:[46,9,2.5,0xff9444,1],
+  vxLance:[145,32,9,0xe987ff,3]
+}
+const airCastes=Object.keys(airGuns)
+// Roll once per landing zone and stage. Save the size of the patrol
+// separately from casualties, or shooting down a flyer would immediately
+// refill its place. Slot zero keeps the timer name used by older saves.
+const patrolRanges=[null,[1,2],[2,3],[3,5]]
+function patrolSize(g,colony){
+  const counts=colony.patrols??={}
+  const rolls=counts[g.site.id]??={}
+  const [min,max]=patrolRanges[colony.stage]
+  return rolls[colony.stage]??=min+Math.floor(Math.random()*(max-min+1))
+}
+const airSlot=(sp,index=0)=>index?sp+'-'+index:sp
+const airRole=(colony,sp,index)=>'vxAir-'+colony.serial+'-'+airSlot(sp,index)
+const outdoor=g=>g?.site?.id&&g.site.status!=='lost'&&!g.site.orbitSite&&
+  !g.L?.underground&&!g.L?.sealed&&g.L?.pad
+const airReady=(g,colony,sp,index=0)=>colony.stage>=airGuns[sp][4]&&
+  (sp!=='vxSkyreaver'||index<patrolSize(g,colony))&&
+  (colony.airSites?.[g.site.id]?.[airSlot(sp,index)]??0)<=g.campaign.time
+
+// Store deadlines in the planet's campaign record. A tactical countdown
+// would freeze when you leave, and rebuilding a ground outpost would
+// throw away the corridor you just earned. Purging removes the record.
+function disableDefence(g,colony,a){
+  if(!g.site?.id||a.role!==airRole(colony,a.sp,a.vxIndex)||!airReady(g,colony,a.sp,a.vxIndex))return
+  const sites=colony.airSites??={}
+  const timers=sites[g.site.id]??={}
+  timers[airSlot(a.sp,a.vxIndex)]=g.campaign.time+30*60
+  const clear=airCastes.every(sp=>!airReady(g,colony,sp))&&
+    Array.from({length:patrolSize(g,colony)},(_,i)=>i).every(i=>!airReady(g,colony,'vxSkyreaver',i))
+  const left=Math.ceil((Math.min(...Object.values(timers).filter(t=>t>g.campaign.time))-g.campaign.time)/60)
+  g.alert?.(a.name+' destroyed • '+(clear?'Hive AA clear for up to '+left+' min':'Regrows in 30 min'),'info',6)
+}
+
+// Use the game's drone flight controller so anti-drone weapons, radar,
+// visibility and crash physics all see the same target. No operator is
+// required. The flight controller steers toward dest and banks on turns.
+function skyPatrol(a,dt,g){
+  const pad=g.L.pad,t=a.t*.44
+  if(a.vxUntil>g.campaign.time)a.dest=a.vxGoal
+  else if(a.target?.alive){
+    a.dest={x:a.target.pos.x+Math.sin(t)*15,z:a.target.pos.z+Math.cos(t)*15}
+  }else a.dest={x:pad.x+Math.sin(t)*25,z:pad.z+Math.cos(t)*25}
+}
+function releaseSkyreaver(g,w,colony,spawn,x,z,index){
+  if(!spawn||!g.drones||!g.enemies)return
+  const sp='vxSkyreaver',name=types[sp][0]
+  const a=spawn(g,'raiderQuad','hostile',x,z,{name,brain:skyPatrol,
+    stats:{name,hp:types[sp][1],speed:14,alt:8,armour:0}})
+  if(!a)return
+  a.sp=sp
+  a.vxIndex=index
+  a.role=airRole(colony,sp,index)
+  a.faction=hiveKey
+  a.w={...a.w,range:26,dmg:7,acc:.67,burst:3,cd:.18,burstGap:2.8,tracer:0xc7ff61}
+  a.burstLeft=a.w.burst
+  // Keep the flight controller and give it a fresh scene node. Removing
+  // the old shell avoids changing any material shared by human drones.
+  const rig=w.rigs.get(sp),slot=rig.alloc()
+  rig.slots.delete(slot)
+  a.mesh.removeFromParent()
+  a.mesh=new rig.T.J()
+  a.mesh.rotation.order='YXZ'
+  g.scene.add(a.mesh)
+  a.mesh.add(slot.root)
+  slot.root.rotation.y=Math.PI/2
+  const kill=a.kill
+  a.kill=function(game,killer){
+    if(this.dead)return
+    disableDefence(game,colony,this)
+    return kill.call(this,game,killer)
+  }
+  const sync=a.sync
+  a.sync=function(){
+    sync.call(this)
+    this.age=this.t
+    rig.put(slot,this,true,true)
+  }
+  a.sync()
+  return a
+}
+
+function tendDefences(g,w,colony,spawn){
+  const world=w.W
+  const pad=outdoor(g)
+  const living=new Set()
+  for(const a of [...(g.drones||[])]){
+    if(a.sp!=='vxSkyreaver'||a.dead)continue
+    const slot=airSlot(a.sp,a.vxIndex)
+    if(!pad||!colony||a.role!==airRole(colony,a.sp,a.vxIndex)||!airReady(g,colony,a.sp,a.vxIndex)||living.has(slot))a.remove(g)
+    else living.add(slot)
+  }
+  for(const a of world.list){
+    if(!a.alive||!airCastes.includes(a.sp))continue
+    // A tactical save can outlive the infection. Let the wildlife renderer
+    // retire old bodies without awarding kills against the new colony.
+    if(!pad||!colony||a.role!==airRole(colony,a.sp)||!airReady(g,colony,a.sp)||living.has(a.sp)){
+      a.alive=false
+      a.dead=a.neutral=true
+      a.deadT=0
+      a.hp=0
+      g.invalidateTargets?.()
+      continue
+    }
+    living.add(a.sp)
+  }
+  if(!pad||!colony)return
+  const count=patrolSize(g,colony)
+  let arrivals=0
+  for(let i=0;i<count;i++){
+    const sp='vxSkyreaver'
+    if(living.has(airSlot(sp,i))||!airReady(g,colony,sp,i))continue
+    const angle=2.094+i*2*Math.PI/count
+    if(releaseSkyreaver(g,w,colony,spawn,pad.x+26*Math.sin(angle),pad.z+26*Math.cos(angle),i))arrivals++
+  }
+  if(arrivals)g.alert?.('Hive air patrol • '+arrivals+' Skyreaver'+(arrivals===1?'':'s')+' airborne','warn',5)
+  for(const [i,sp] of airCastes.entries()){
+    if(sp==='vxSkyreaver'||living.has(sp)||!airReady(g,colony,sp))continue
+    // Only the square around this site's pad is relevant. Never attach
+    // a gun to every ground wave or count it toward a garrison objective.
+    for(let j=0;j<8;j++){
+      const angle=i*2.094+j*.49,r=[36,26,44][i]
+      const x=pad.x+r*Math.sin(angle),z=pad.z+r*Math.cos(angle)
+      const [a]=world.spawnAround(sp,x,z,1,{role:airRole(colony,sp),spread:0})
+      if(!a)continue
+      armCreature(a)
+      a.think=3600
+      g.invalidateTargets?.()
+      g.alert?.(a.name+' • Hive air defence active','warn',5)
+      break
+    }
+  }
+}
+
+// The engine asks every airThreats provider about each passing aircraft.
+// Return hits to that caller so armour, damage, crashes and rescue still
+// belong to Dropnauts. A gun shares one cooldown across all aircraft.
+function intercept(g,world,craft){
+  if(!world||world.game!==g||!outdoor(g)||!craft?.pos)return
+  const colony=ledger(g.campaign)?.worlds[g.planet?.id]
+  const {x,y,z}=craft.pos
+  if(!colony||!(y>1)||craft.phase==='falling'||craft.phase==='done'||
+     craft.isKestrel&&g.ship?.state==='landed')return
+  const hits=[],now=g.campaign.time
+  for(const a of [...world.list,...(g.drones||[])]){
+    if(!a.alive||a.hidden||!Object.hasOwn(airGuns,a.sp)||a.role!==airRole(colony,a.sp,a.vxIndex)||
+       !airReady(g,colony,a.sp,a.vxIndex))continue
+    const [range,damage,delay,color]=airGuns[a.sp]
+    const d=Math.hypot(x-a.pos.x,y,z-a.pos.z)
+    if(a.sp==='vxSkyreaver'&&d<85){
+      const pad=g.L.pad,k=Math.min(1,38/(Math.hypot(x-pad.x,z-pad.z)||1))
+      a.vxGoal={x:pad.x+(x-pad.x)*k,z:pad.z+(z-pad.z)*k}
+      a.vxUntil=now+2
+    }
+    const vulnerability=craft.st?.aa??1
+    if(!(vulnerability>0))continue
+    const amount=damage*vulnerability*(g.campaign.difficulty?.aa??1)
+    // Each pilot checks for threats separately. Keep the burst in world
+    // space for half a second so a neighbouring craft can take splash
+    // damage once, without counting the original target a second time.
+    const cloud=a.vxCloud
+    if(cloud?.until>now&&!cloud.hit.has(craft)&&Math.hypot(x-cloud.x,y-cloud.y,z-cloud.z)<9){
+      cloud.hit.add(craft)
+      hits.push({from:a,dmg:amount*.5})
+    }
+    if(!(d<=range)||a.vxFireAt>now)continue
+    a.vxFireAt=now+delay
+    if(a.sp==='vxSporePod')a.vxCloud={x,y,z,until:now+.5,hit:new WeakSet([craft])}
+    g.fx?.flash?.(x,y,z,a.sp==='vxSporePod'?2.8:1.3,color)
+    hits.push({from:a,dmg:amount})
+  }
+  return hits
+}
