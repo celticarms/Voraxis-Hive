@@ -2,7 +2,7 @@
 
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-**[Download Voraxis Hive 1.0.0 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.0/Voraxis-Hive-1.0.0.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.0 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.0/Voraxis-Hive-1.0.0.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother. **Beyond Mk III is optional.**
 
@@ -13,6 +13,10 @@ Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, c
 ## Install on Windows
 
 **Keep a separate save from before you enable the Hive.** Saving records faction and territory changes. Disabling the mod can leave numbered landing sites behind. To return to a clean campaign, disable the mod, restart Dropnauts and load that earlier save.
+
+**Steam Workshop.** Open Dropnauts in the Steam client, search the Workshop for **Voraxis Hive** and subscribe. Enable the mod, allow code and restart the game. Use only one copy. If switching from a manual install, move the old `local.voraxis` folder outside the mods directory first.
+
+**Manual installation**
 
 1. Close Dropnauts. Download `Voraxis-Hive-1.0.0.zip` from the link above. GitHub’s automatic source archives contain the full project.
 2. Extract the ZIP into `%APPDATA%\Dropnauts\mods`. Check that you have `%APPDATA%\Dropnauts\mods\local.voraxis\mod.json` with `main.js`, `registry.json` and `README.md` beside it.
