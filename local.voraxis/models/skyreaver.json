@@ -1,0 +1,27 @@
+{
+  "id": "local.voraxis:vxSkyreaver",
+  "name": "Skyreaver",
+  "tiles": {
+    "chitin": { "color": "#321d49", "emissive": "#351953" },
+    "violet": { "color": "#8747ae", "emissive": "#8039ac" },
+    "bone": { "color": "#ffe0ad", "emissive": "#b19470" },
+    "muscle": { "color": "#b72d52", "emissive": "#842142" },
+    "amber": { "color": "#ff922b", "emissive": "#ff740c" }
+  },
+  "parts": [
+    { "joint": "head", "op": "shell", "tile": "amber", "w": 0.5, "h": 0.36, "d": 0.72, "x": 0, "y": 0.06, "z": 0.18 },
+    { "joint": "body", "op": "shell", "tile": "chitin", "w": 0.72, "h": 0.56, "d": 1.76, "x": 0, "y": 0, "z": 0 },
+    { "joint": "leftWing", "op": "shell", "tile": "violet", "w": 1.68, "h": 0.13, "d": 0.42, "x": -0.78, "y": 0, "z": 0.32 },
+    { "joint": "leftWing", "op": "shell", "tile": "muscle", "w": 1.46, "h": 0.13, "d": 0.42, "x": -0.67, "y": 0, "z": 0.08 },
+    { "joint": "leftWing", "op": "shell", "tile": "muscle", "w": 1.24, "h": 0.13, "d": 0.42, "x": -0.56, "y": 0, "z": -0.16 },
+    { "joint": "leftWing", "op": "shell", "tile": "muscle", "w": 1.02, "h": 0.13, "d": 0.42, "x": -0.45, "y": 0, "z": -0.4 },
+    { "joint": "leftWing", "op": "cone", "tile": "bone", "r": 0.09, "h": 0.58, "depthRadius": 0.1, "x": -1.45, "y": 0, "z": 0.24, "rz": 1.7 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.08, "h": 0.85, "depthRadius": 0.09, "x": -0.14, "y": 0, "z": -0.92, "rx": -1.9 },
+    { "joint": "rightWing", "op": "shell", "tile": "violet", "w": 1.68, "h": 0.13, "d": 0.42, "x": 0.78, "y": 0, "z": 0.32 },
+    { "joint": "rightWing", "op": "shell", "tile": "muscle", "w": 1.46, "h": 0.13, "d": 0.42, "x": 0.67, "y": 0, "z": 0.08 },
+    { "joint": "rightWing", "op": "shell", "tile": "muscle", "w": 1.24, "h": 0.13, "d": 0.42, "x": 0.56, "y": 0, "z": -0.16 },
+    { "joint": "rightWing", "op": "shell", "tile": "muscle", "w": 1.02, "h": 0.13, "d": 0.42, "x": 0.45, "y": 0, "z": -0.4 },
+    { "joint": "rightWing", "op": "cone", "tile": "bone", "r": 0.09, "h": 0.58, "depthRadius": 0.1, "x": 1.45, "y": 0, "z": 0.24, "rz": -1.7 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.08, "h": 0.85, "depthRadius": 0.09, "x": 0.14, "y": 0, "z": -0.92, "rx": -1.9 }
+  ]
+}

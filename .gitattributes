@@ -1,4 +1,4 @@
 # The player ZIP is built from these exact bytes, including line endings.
-local.voraxis/* -text
+local.voraxis/** -text
 *.png binary
 *.jpg binary

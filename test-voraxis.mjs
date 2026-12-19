@@ -1,7 +1,12 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import {install,rollRelief,mobScale,mobPower} from './local.voraxis/main.js'
+import {install,rollRelief,mobScale,mobPower,loadCreatureModels} from './local.voraxis/main.js'
+// install() normally runs after async setup. Read the actual art here too
+// so the full swarm tests exercise the recipes shipped in the package.
+assert.equal(await loadCreatureModels({
+  url:new URL('./local.voraxis/',import.meta.url).href,log(){},warn:assert.fail
+},async url=>({ok:true,json:()=>JSON.parse(fs.readFileSync(new URL(url),'utf8'))})),10)
 const b=fs.readFileSync(process.argv[2] || 'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
 const h=JSON.parse(b.toString('utf8',16,16+b.readUInt32LE(12)))
 const entries=h.files.dist.files.assets.files
@@ -185,7 +190,10 @@ function checkSwarmRendering(rig,sample){
        mesh.addEventListener('dispose',()=>pending.delete(mesh))
      }
      assert(mesh.count<=mesh.instanceMatrix.count)
-     if(visible.length)assert(mesh.visible&&mesh.count>0)
+     if(visible.length){
+       assert(mesh.visible&&mesh.count>0)
+       assert.deepEqual(mesh.instanceMatrix.updateRanges,[{start:0,count:mesh.count*16}])
+     }
      for(let i=0;i<mesh.count;i++){
        mesh.getMatrixAt(i,matrix)
        const e=matrix.elements
@@ -244,8 +252,8 @@ function checkSwarmRendering(rig,sample){
  rig.put(first.slot,first.animal,true)
  rig.put(second.slot,second.animal,true)
  flush([first,second])
- assert(!first.slot.fill.visible&&!first.slot.track.visible)
- assert(second.slot.fill.visible&&second.slot.track.visible)
+ assert(first.slot.animal.dead&&second.slot.animal.alive)
+ assert(!first.slot.root.parent&&!second.slot.root.parent)
  for(const entry of swarm)if(entry!==second)rig.release(entry.slot)
  assert.equal(rig.slots.size,1)
  rig.put(second.slot,second.animal,true)
@@ -264,14 +272,13 @@ for(const [id,rig] of wild.rigs){
  const sample={...a,alive:true,hp:a.def.hp}
  rig.put(peer,sample,true)
  rig.put(slot,{...sample,hp:sample.hp/2},true)
- assert.equal(peer.fill.scale.x,peer.width)
- assert.equal(slot.fill.scale.x,slot.width/2)
- assert.equal(slot.fill.center.x*slot.fill.scale.x,slot.width/2)
- assert(slot.track.visible&&slot.fill.visible)
+ // The HUD owns health strips, including wounded animals. A swarm root
+ // is a transform only and no longer needs two children in the scene.
+ for(const s of [slot,peer])s.root.traverse(node=>assert(!node.isSprite))
  rig.put(slot,sample,false)
- assert(!slot.root.visible&&slot.fill.parent===slot.root)
+ assert(!slot.root.visible)
  rig.put(slot,{...sample,alive:false},true)
- assert(!slot.track.visible&&!slot.fill.visible)
+ assert(slot.root.visible)
  rig.flush()
  scene.updateMatrixWorld()
  let meshes=0
@@ -358,7 +365,7 @@ wild.rigs.clear()
      }
      assert.equal(count,pieces.length,sp)
      if(sp===spId('vxSpine')){
-       const quills=rig.batches.find(b=>b.geometry===rig.spike&&b.material===rig.colors[4])
+       const quills=rig.batches.find(b=>b.parts.some(p=>p.dart))
        assert.equal(quills.mesh.count,darts)
      }
    }
@@ -1362,7 +1369,7 @@ function visit(i,copies=1,power=1){
      const models=group.map(a=>{
        const rig=wild.rigs.get(a.sp),slot=rig.alloc()
        rig.put(slot,a,true)
-       assert(slot.root.visible&&slot.fill.visible)
+       assert(slot.root.visible)
        return {rig,slot}
      })
      assert.equal(new Set(models.map(m=>m.slot.root)).size,group.length)
@@ -1937,16 +1944,13 @@ import {installArmy} from './local.voraxis/main.js'
  tickArmy();tickArmy()
  assert.equal(first.hp,10)
  const bars=first.mesh.children.at(-1).children.filter(child=>child.isSprite)
- assert.equal(bars.length,2)
- const full=bars[1].scale.x
+ assert.equal(bars.length,0,'Army units already have native enemy health bars')
  first.hp=5
  first.update(.1,g)
  assert.equal(first.hp,5.01)
- assert(Math.abs(bars[1].scale.x-full*.501)<1e-6)
  first.alive=false
  first.update(.1,g)
  assert.equal(first.hp,5.01)
- assert(bars.every(bar=>!bar.visible))
  first.alive=true
  first.hp=10
  assert.equal(second.hp,48)

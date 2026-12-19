@@ -1,14 +1,32 @@
 #Requires -Version 7.0
 # Build the same installable folder that players get from GitHub Releases.
-# A test profile also contains saves, logs and other mods. Naming the four
-# files here keeps all of those out, even when you work in a busy directory.
+# A test profile also contains saves, logs and other mods. Naming each
+# file keeps those out, even when you work in a busy directory.
 param([string] $Destination = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'local.voraxis'
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $source 'mod.json') | ConvertFrom-Json
 if ($manifest.id -ne 'local.voraxis' -or $manifest.script -ne 'main.js' -or
     $manifest.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Unexpected Voraxis manifest' }
-$files = 'main.js', 'mod.json', 'README.md', 'registry.json'
+# List every model explicitly. A missing file should stop the build before
+# it creates the ZIP. A wildcard would silently omit that creature and could
+# also ship an artist's backup copy from the same folder.
+# Dropnauts includes the Workshop preview in the mod hash. Keep the
+# same PNG in both downloads so players from either source match.
+$files = @(
+    'main.js', 'mod.json', 'README.md', 'registry.json', 'preview.png'
+    'models/README.md'
+    'models/skitterling.json'
+    'models/riftclaw.json'
+    'models/spinecaster.json'
+    'models/hive-warrior.json'
+    'models/siege-behemoth.json'
+    'models/broodmother.json'
+    'models/skyreaver.json'
+    'models/hive-spire.json'
+    'models/spore-spire.json'
+    'models/hive-lance.json'
+)
 $content = @{}
 foreach ($name in $files) {
     $content[$name] = [IO.File]::ReadAllBytes((Join-Path $source $name))

@@ -1,0 +1,40 @@
+{
+  "id": "local.voraxis:vxCore",
+  "name": "Voraxis Hive Spire",
+  "tiles": {
+    "chitin": { "color": "#321d49", "emissive": "#351953" },
+    "violet": { "color": "#8747ae", "emissive": "#8039ac" },
+    "bone": { "color": "#ffe0ad", "emissive": "#b19470" },
+    "muscle": { "color": "#b72d52", "emissive": "#842142" },
+    "amber": { "color": "#ff922b", "emissive": "#ff740c" }
+  },
+  "parts": [
+    { "joint": "body", "op": "shell", "tile": "chitin", "w": 2.9, "h": 1.16, "d": 2.9, "x": 0, "y": -0.48, "z": 0 },
+    { "joint": "body", "op": "shell", "tile": "muscle", "w": 1.6, "h": 2.24, "d": 1.6, "x": 0, "y": 0.16, "z": 0 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 1.06, "h": 1.28, "d": 1.06, "x": 0, "y": 1, "z": 0 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0, "y": 0, "z": 0.8 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0, "y": 0.85, "z": 0.88, "rx": -0.27 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0, "y": -0.15, "z": 1.15 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0.565685425, "y": 0, "z": 0.565685425 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0.622253967, "y": 0.85, "z": 0.622253967, "rx": -0.190918831, "rz": 0.190918831 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0.813172798, "y": -0.15, "z": 0.813172798 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0.8, "y": 0, "z": 0 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0.88, "y": 0.85, "z": 0, "rx": 0, "rz": 0.27 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 1.15, "y": -0.15, "z": 0 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0.565685425, "y": 0, "z": -0.565685425 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0.622253967, "y": 0.85, "z": -0.622253967, "rx": 0.190918831, "rz": 0.190918831 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0.813172798, "y": -0.15, "z": -0.813172798 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0, "y": 0, "z": -0.8 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0, "y": 0.85, "z": -0.88, "rx": 0.27, "rz": 0 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0, "y": -0.15, "z": -1.15 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": -0.565685425, "y": 0, "z": -0.565685425 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": -0.622253967, "y": 0.85, "z": -0.622253967, "rx": 0.190918831, "rz": -0.190918831 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": -0.813172798, "y": -0.15, "z": -0.813172798 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": -0.8, "y": 0, "z": 0 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": -0.88, "y": 0.85, "z": 0, "rx": 0, "rz": -0.27 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": -1.15, "y": -0.15, "z": 0 },
+    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": -0.565685425, "y": 0, "z": 0.565685425 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": -0.622253967, "y": 0.85, "z": 0.622253967, "rx": -0.190918831, "rz": -0.190918831 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": -0.813172798, "y": -0.15, "z": 0.813172798 }
+  ]
+}

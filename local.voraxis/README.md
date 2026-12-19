@@ -1,4 +1,4 @@
-# Voraxis Hive 1.0.6
+# Voraxis Hive 1.0.10
 
 **Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Share feedback on GitHub](https://github.com/celticarms/Voraxis-Hive/issues/new) or in the [Workshop comments](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106).
 
@@ -7,7 +7,7 @@
 ## Install or update on Windows
 
 1. Back up your campaign and close Dropnauts. For an update, move your old `local.voraxis` folder out of the mods directory.
-2. Extract `Voraxis-Hive-1.0.6.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory.
+2. Extract `Voraxis-Hive-1.0.10.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
 3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Select **Reload mods**.
 4. Open a campaign and press **Ctrl+Shift+H** to check your tracker. Beyond Mk III is optional.
 
@@ -35,7 +35,11 @@ While you are on site, the Hive warns you at three minutes of food remaining at 
 
 ### Campaign difficulty
 
-Version 1.0.6 extends the Skitterling rendering optimization to Riftclaws, Hive Warriors, Spinecasters and Siege Behemoths. Matching body parts are drawn together by species. Each creature still moves, fights and takes damage independently. The same number of creatures arrives at the same time. Section 8 of `main.js` explains how the game draws individual poses, hides creatures in fog and aims each Spinecaster's quill.
+A vertex shader moves the head, feet, body and tail of each visible Skitterling. The stock model now shares matching vertices within each piece, keeping all 880 triangles and all 35 pieces. Ground swarms also send only the visible portion of their animation buffers to the GPU where supported. Combat, visibility, health bars and swarm sizes are unchanged. Sections 8 and 8a of `main.js` explain both rendering paths.
+
+This experiment uses private Three.js shader hooks checked on the Windows build listed above. If the renderer, library version or required shader layout differs, the swarm uses its previous CPU animation. Frame rates can still drop during a large attack.
+
+When the game queues a Skitterling's route, the Hive checks once for a clear walk to its target's grid cell. Blocked paths, weighted terrain, moving targets and routes between map sections stay in the game's pathfinder. A clear route can bring a scout into contact sooner. No creatures are removed or held back to improve frame rate. This optimization depends on the tested build's private path queue.
 
 Open **Ctrl+Shift+H** to see the campaign's swarm size and creature bonuses. Each step doubles the mobile creatures in a group. Their health and attack damage rise by ten percentage points per step. The numbers below are for one scout wave.
 
@@ -144,7 +148,7 @@ Sending infected troops straight back down by pod can postpone treatment. They s
 
 Any Hive attack that costs a soldier HP infects them. Repeated hits do not stack. Check **Ctrl+Shift+H** for infected soldiers and remaining treatment time. Extract them, including anyone still able to walk. Treatment takes at least 90 campaign seconds after evacuation (about 22.5 seconds at 4×). Other injuries or waiting for a bed can delay release. Check the reserve roster after treatment. Infection causes no extra combat damage.
 
-All six species show a red health bar above their model in infestations and army battles. The bar drains from the right and disappears on death or when the model leaves sight.
+**Settings → Gameplay → Unit health bars** also controls the Hive. Like other hostile units, healthy ground creatures have no bar. **Always** shows every wounded creature in sight. **Auto** shows wounded creatures on hover, when targeted by a selected soldier, or below 35% health. It also shows recent hits for five seconds outside dense fights. Above 60 on-screen Hive creatures the recent-hit rule switches off to keep swarms readable. Death and fog hide the bar. Army units and Skyreavers use the game's own unit and drone displays.
 
 Spinecasters deal 6 base damage. Quills against the squad use torso damage with no headshot bonus. They retain base rifle range and use the rifle's targeting range scaled by visibility. At 65% visibility they must close to 20.8 metres and appear in squad vision before firing. All six species have brighter shells for night battles and remain hidden in fog.
 
@@ -242,6 +246,10 @@ Kill the Broodmother to purge the whole planet. Surviving creatures remain dange
 
 Standalone noncampaign encounters use waves at 10, 37.5 and 72.5 seconds.
 
+## Make your own creature models
+
+Open the [model editing guide](models/README.md) to recolour a Skitterling or attach a horn to its head. Each creature has a JSON recipe in `models/`. The two Broodmothers share one file with optional parts for each form. Existing animation, targeting, damage and health bars work automatically. The Spore Ark and inspection portraits are separate artwork.
+
 ## Learn from the code
 
 **Why are the comments so long?** This mod doubles as a tutorial for first-time modders. The comments explain why the code works the way it does and help you predict what will happen when you change it. If you already know the basics, use the section guide at the top of `main.js` to jump straight to the part you want to edit.
@@ -251,5 +259,5 @@ Open `main.js` in a text editor. The numbered comments explain how the mod works
 - **Follow a flight.** Section 12 saves the origin, destination and time remaining. Follow the battle ID through the encounter ending to see why a patrol cannot deliver spores. Section 17 builds the living hull from mirrored shapes.
 - **Tune the campaign.** Look for sporesTime, nestTime and arkTime in main.js. Each uses campaign minutes. Section 12a explains why a new colony gets a full stage even if its Ark arrives during fast-forward.
 - **Tune a wave.** In section 1, find `scoutCounts`. The first entry is a placeholder for stage zero. Change 48 to 32, reload the mod and start a new Spore assault. Look for 32 Skitterlings and four Riftclaws. Section 5 explains how they find separate tiles.
-- **Change the model.** In section 6, change the last palette color from `0xff922b` to `0x33ffcc`. Look for color slot 4 in section 7 to predict which parts change. The separate emissive color adds a warm glow.
+- **Change the model.** Edit the `amber` tile in [skitterling.json](models/skitterling.json). Search for parts using that tile to predict which details will change. Sections 6 through 8 of `main.js` explain how the Hive checks, draws and animates your recipe.
 - **Trace a victory.** Start at `seed` in section 10. Follow `postRole`, `bossRole` and `faunaKilled`. The outbreak number and rebuild history keep old kills from counting twice. Follow `purge` back to section 11 to see how the previous owner gets the planet back.

@@ -1,18 +1,22 @@
-# Voraxis Hive 1.0.6
+# Voraxis Hive 1.0.10
 
-**Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Send feedback](https://github.com/celticarms/Voraxis-Hive/issues/new).
+**Balance passes are ongoing.** Ironclad can overrun a fortified base even with endgame equipment. [Tell us how your squad fared](https://github.com/celticarms/Voraxis-Hive/issues/new) and include the difficulty, infestation stage and loadout.
 
-- **Fortify before first contact.** A fresh FOB on an infested planet gets 10 campaign minutes to prepare, or 2 minutes 30 seconds at 4×. Founding a settlement keeps the remaining time. Orbital raids stay active.
-- **Difficulty changes the swarm.** Compared with Recruit, Veteran doubles mobile creature counts and adds 10% health and damage. Ironclad quadruples counts and adds 20%. The final Hive Broodmother remains a single target with unchanged stats.
-- **Large swarms render more efficiently.** Creatures share drawing work while keeping their own movement, attacks and health. The optimization keeps wave sizes intact.
-- **Hive Worlds drive out major factions.** Their military bases, staging camps and strongholds fall. Independent clans, player settlements, occupied FOBs and active missions keep their sites.
+## What's new since 1.0.6
 
-Tested in single-player on Dropnauts for Windows `0.1.0+20261219.0438.0bd3b852`. Live co-op remains untested.
+- **Build your own creatures.** Edit the ten JSON models to change shapes and colours. Parts follow the existing animation joints, so a new horn follows the bite without changing combat. [Try the eye-colour and horn examples](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/local.voraxis/models/README.md).
+- **Skitterlings animate on the GPU** on the tested Windows build. Their models share matching vertices while keeping all 35 pieces, 880 triangles and moving shadows. The swarm sizes are unchanged.
+- **Scouts can reach the squad sooner.** They take a direct route when the way is clear. Blocked routes still use the game's navigation system.
+- **Creature health bars follow the game settings.** The Hive respects fog and the Auto and Always display options.
 
-**Back up your campaign before updating.** Keep your pre-mod save if you ever want to remove the Hive. Disabling it can leave numbered sites on the map.
+In two pairs of Ironclad replays, the GPU took about 44% less time to draw groups of 500 or more visible Skitterlings compared with the 1.0.9 test build. The game averaged about 66 FPS on both builds after loading settled. [Short stalls can still happen after loading](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/docs/rendering-1.0.10.md).
 
-Use [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) or the [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.6/Voraxis-Hive-1.0.6.zip). Install one copy. For a manual update, close the game, move the old `local.voraxis` folder outside `mods`, then extract the ZIP into `%APPDATA%\Dropnauts\mods`. In **Mods**, enable the Hive, approve **Run Code** for the updated files and select **Reload mods**. Press **Ctrl+Shift+H** in a campaign to open the tracker.
+## Updating
 
-**Looking for a graphic designer (GD) or 3D artist** to update the creatures and Spore Ark. [Share your portfolio and the model you’d like to work on](https://github.com/celticarms/Voraxis-Hive/issues/new).
+Back up your campaign and any custom models. Choose [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) or the [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.10/Voraxis-Hive-1.0.10.zip). Keep one copy installed. For a manual update, close Dropnauts, move the old folder outside `mods` and extract the ZIP into `%APPDATA%\Dropnauts\mods`. Keep the entire `models` folder. In **Mods**, enable Voraxis Hive, approve **Run Code** for the updated files and select **Reload mods**. Beyond Mk III is optional and distributed separately.
 
-[Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.6/local.voraxis/README.md) · [Test results and limitations](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.6/TESTING.md) · [Report an issue](https://github.com/celticarms/Voraxis-Hive/issues)
+Tested in single-player on Dropnauts for Windows `0.1.0+20261219.0438.0bd3b852`. Live co-op remains untested. Keep a pre-mod save if you plan to remove the faction.
+
+**Looking for a graphic designer (GD) or 3D artist** to help update the creatures and Spore Ark. [Share your portfolio and the model you’d like to work on](https://github.com/celticarms/Voraxis-Hive/issues/new).
+
+[Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/local.voraxis/README.md) · [Tests and limitations](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/TESTING.md)

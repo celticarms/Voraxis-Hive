@@ -144,6 +144,10 @@ function feed(g,eater,sp,memory,dt,pack,army){
     if(army ? army.get(a)?.sp!=='vxSkitter'||a.frozen>g.time||a.mounted :
       caste(a)!=='vxSkitter'||a.role!=='enc')continue
     if(!active(a)||a.hidden||a.leaving||!(a.hp>0))continue
+    // Reject distant prey before asking for a precise range or sight
+    // check. Keep the original order so equal-distance meals still tie
+    // the same way, even with hundreds of potential meals in the pack.
+    if(Math.abs(eater.pos.x-a.pos.x)>range||Math.abs(eater.pos.z-a.pos.z)>range)continue
     const d=distance(eater,a)
     if(d<=range&&g.nav.los(eater.pos.x,eater.pos.z,a.pos.x,a.pos.z)){
       prey=a
@@ -374,7 +378,8 @@ export default async function setup(api) {
   if(Number.isFinite(range)&&range>0)types.vxSpine[6]=range
   difficultyRate=core.pu
   combatRules=core.oK
-  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')),core.gT)
+  await loadCreatureModels(api)
+  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')),core.gT,creatureBars(loaded))
   installArmy(api,core,three)
   showGalaxyEntry()
 }
@@ -597,7 +602,106 @@ function quillReach(g,a,target){
 // gameBindings maps the current wildlife export (zs) to the name used
 // in older builds. We call it species here. Start with the wild dog's chase and attack rules, then
 // replace the fields that differ for each creature.
-export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spawnDrone=null) {
+// Wildlife already caches paths, staggers decisions and follows waypoints.
+// When a large wave arrives together, the game may queue a request instead
+// of finding a path this tick. A waiting animal will normally retry each
+// tick. Try the simplest case once, after the first deferral. The native
+// movement routine still turns, checks collision, bites and chooses targets.
+//
+// _pq is private to the tested Windows build. A different layout, a moved
+// target, a blocked animal or a trip between map sections stays entirely
+// with the game's queue. Never intercept the squad's navigation functions.
+function directChase(a,nav){
+  const q=a._pq
+  if(q?.wait!==true||q.n!==1||a.state!=='chase'||a._pl||!(a.repath>0))return false
+  const target=a.target,p=a.pos
+  if(!active(target)||target.pos.x!==q.tx||target.pos.z!==q.tz)return false
+  const dx=p.x-q.tx,dz=p.z-q.tz
+  if(dx*dx+dz*dz<=36)return false
+  const pane=nav.paneAt?.(p.x,p.z)
+  if(!pane||pane!==nav.paneAt(q.tx,q.tz)||typeof pane.walkable!=='function'||
+     !Number.isFinite(pane.minX)||!Number.isFinite(pane.minZ))return false
+
+  // A clear shot through a window does not make a route walkable. Use
+  // the game's body-clearance test all the way to the target cell centre.
+  // Leave weighted terrain to the cost-aware search. Each mover consumes
+  // its own list of waypoints, so sharing a path array would skip turns.
+  const end={x:pane.minX+Math.floor(q.tx-pane.minX)+.5,z:pane.minZ+Math.floor(q.tz-pane.minZ)+.5}
+  if(!pane.walkable(p,end)||pane.fcost&&pane.fcSeg?.(p,end)!==0)return false
+  a.path=[end]
+  q.wait=false
+  q.no=0
+  return true
+}
+
+// The native unit HUD already draws faction soldiers, including the ones
+// section 15 dresses as Voraxis. Wildlife lives in a different list. Give
+// it the same bar rules here without adding animals to the soldier list
+// or attaching two transparent Three.js objects to every single creature.
+//
+// The HUD callback is documented. The painter, chip (recent damage), hover
+// and palette helpers are private exports of the Windows build above.
+// Read the raw settings here, before gameBindings translates combat keys.
+// A future build with different exports can still draw a simple strip.
+function creatureBars(raw={}){
+  const native=raw.oK?.bars&&raw.ii?.foe&&typeof raw.g4==='function'&&typeof raw.g5==='function'
+  const point={x:0,y:0,z:0},pixel={},hurt=[]
+  function draw(ctx,g,world){
+    if(!g.pr?.worldToScreen||!world||world.game!==g||!g.site)return
+    const always=native&&raw.oK.bars==='always'
+    const width=globalThis.innerWidth??Infinity,height=globalThis.innerHeight??Infinity
+    let dense=!!(raw.ig?.on&&raw.ig.game===g&&raw.ig.denseFoe),count=0
+    hurt.length=0
+    // The game counts on-screen enemies to suppress recent-hit clutter
+    // above 60. Count visible Hive creatures too. After the 61st, healthy
+    // bugs no longer need a screen projection. Always still hides full HP.
+    function consider(a,root){
+      if(!root?.visible||!a.alive||a.dead||a.hidden||!(a.hp>0))return
+      const max=a.maxHp??a.def?.hp
+      const damaged=a.hp<max
+      if(!damaged&&(always||dense))return
+      const pos=root.position
+      point.x=pos.x
+      point.y=pos.y+Math.max(2.2,2.2*root.scale.y)
+      point.z=pos.z
+      const p=g.pr.worldToScreen(point,undefined,pixel)
+      const x=Math.round(p.x),y=Math.round(p.y)
+      if(x < -20||y < -20||x>width+20||y>height+20)return
+      if(++count>60)dense=true
+      if(damaged)hurt.push(a,x,y,a.hp/max)
+    }
+    for(const a of world.list){
+      if(a.sp!==skitterId&&!castes.has(a.sp))continue
+      consider(a,a.slot?.root)
+    }
+    // Skyreavers already use the game's drone HUD.
+    if(!hurt.length)return
+    ctx.save()
+    for(let i=0;i<hurt.length;i+=4){
+      const a=hurt[i],x=hurt[i+1],y=hurt[i+2],fraction=hurt[i+3]
+      const recent=!dense&&a.lastHit!=null&&g.time-a.lastHit<5
+      if(!always&&!a.selected&&!a.downed&&fraction>=.35&&!recent){
+        const hover=native?raw.g5(g,x,y):g.mouse&&Math.abs(g.mouse.x-x)<26&&Math.abs(g.mouse.y-y)<26
+        if(!hover&&!g.selected?.some?.(unit=>unit.target===a))continue
+      }
+      if(native){
+        const chip=typeof raw.gY==='function'?raw.gY(a,fraction):0
+        raw.g4(ctx,x,y-10,fraction,raw.ii.foe,16,{low:false,chip})
+      }else{
+        ctx.fillStyle='#151b20'
+        ctx.fillRect(x-9,y-11,18,4)
+        ctx.fillStyle='#c56d65'
+        ctx.fillRect(x-8,y-10,Math.max(1,Math.round(16*fraction)),2)
+      }
+    }
+    ctx.restore()
+    hurt.length=0
+  }
+  return draw
+}
+
+
+export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spawnDrone=null,drawBars=creatureBars()) {
   if(species?.wildDog?.temper!=='hostile'||!Object.isExtensible(species)||!T.ag||!T.J)
     throw Error('Voraxis Hive needs compatible wildlife and rendering modules')
   const boosted={}, definitions={}
@@ -703,13 +807,14 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
   // 4. Special attacks and squad bonuses
   // Only count active Hive creatures. A frozen animal belongs to an area
   // the game has stopped simulating for now.
-  function fight(g,w,dt,canSpawn,stage){
-    const hive=w.W.list.filter(a=>a.alive && !a.frozen && !a.hidden && Object.hasOwn(types,caste(a)))
-    const leader=hive.find(a=>caste(a)==='vxGuard')
-    const queen=hive.find(a=>a.vxCrowned&&!a.leaving)
+  const hive=[]
+  function fight(g,w,dt,canSpawn,stage,leader,queen,swarmPower){
     fieldEffects(g,state,stage,queen,dt)
-    const threats=(g.squad||[]).filter(active)
-    const closest=a=>threats.reduce((best,u)=>!best||distance(a,u)<distance(a,best)?u:best,null)
+    // Acid can drop a soldier during fieldEffects. Only make a fresh
+    // target list if a mother actually needs to pick a threat this tick.
+    let threats
+    const closest=a=>(threats??=(g.squad||[]).filter(active))
+      .reduce((best,u)=>!best||distance(a,u)<distance(a,best)?u:best,null)
     const intruder=queen&&closest(queen)
     // Skyreavers fly under the drone controller. The other creatures
     // live in the wildlife list, which also contains stationary defences.
@@ -726,14 +831,17 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
     // Hundreds of Skitterlings share just two bite speeds. Pick the
     // definitions once per update, then keep each animal's own health,
     // Warrior distance and native targeting. They have no feeding rule.
-    const swarmPower=mobPower(g.campaign)
     const normal=attack(definitions.vxSkitter,swarmPower)
     const faster=attack(boosted.vxSkitter,swarmPower)
     for(const a of hive){
       if(a.leaving||!a.alive||a.dead)continue
       if(a.sp===skitterId){
         if(a.hp<a.maxHp)regenerate(a,dt)
-        a.def=leader&&distance(a,leader)<24?faster:normal
+        if(leader){
+          const dx=a.pos.x-leader.pos.x,dz=a.pos.z-leader.pos.z
+          a.def=dx*dx+dz*dz<24*24?faster:normal
+        }else a.def=normal
+        if(a._pq?.wait)directChase(a,g.nav)
         continue
       }
       const power=a.vxPower??1
@@ -1095,6 +1203,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
     // The HUD reads the same deadline as combat. Drawing a frame must never
     // advance a clock, especially when the player pauses to place buildings.
     hud(ctx,g){
+      drawBars(ctx,g,wildlife()?.W)
       const c=g.campaign
       const end=ledger(c)?.worlds[g.planet?.id]?.fobReadyAt?.[g.site?.id]
       if(!end||!outdoor(g)||end<=c.time)return
@@ -1131,7 +1240,8 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
         // Its private Three.js export names can change between releases.
         // Keep the regular model available when instancing is unavailable,
         // and for army units whose models attach to individual soldiers.
-        const Rig=swarmCastes.has(id)&&T.a5?.prototype?.setMatrixAt&&T.n?.prototype?.multiplyMatrices?Swarm:Brood
+        const instanced=swarmCastes.has(id)&&T.a5?.prototype?.setMatrixAt&&T.n?.prototype?.multiplyMatrices
+        const Rig=!instanced?Brood:id==='vxSkitter'&&skitterGPU(T,g.pr?.renderer)?SkitterSwarm:Swarm
         w.rigs.set(speciesId(id),new Rig(g.scene,T,id))
         for(const a of w.W.list)if(caste(a)===id)a.slot=null
       }
@@ -1158,16 +1268,24 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
       }
       const building=preparing(g,colony,eligible)
       if(!building)tendDefences(g,w,colony,spawnDrone)
-      let mother=false
+      // Use the preparation pass to collect active creatures in the
+      // original wildlife order. That preserves leadership and feeding
+      // order without filtering and searching the entire swarm again.
+      let mother=false,leader,queen
+      hive.length=0
       const swarmPower=mobPower(g.campaign)
       for(const a of w.W.list){
         // Skitterlings have no stage-specific health or equipment. A
         // restored animal still passes through prepareMob exactly once.
-        if(a.sp===skitterId&&a.vxPower===swarmPower&&a.faction===hiveKey)continue
-        if(!Object.hasOwn(types,caste(a)))continue
-        const guard=colony&&(a.role?.startsWith?.('vxPost-')||(caste(a)==='vxSiege'||locked&&caste(a)==='vxMother')&&a.role==='enc')
+        if(a.sp===skitterId&&a.vxPower===swarmPower&&a.faction===hiveKey){
+          if(a.alive&&!a.frozen&&!a.hidden)hive.push(a)
+          continue
+        }
+        const sp=caste(a)
+        if(!Object.hasOwn(types,sp))continue
+        const guard=colony&&(a.role?.startsWith?.('vxPost-')||(sp==='vxSiege'||locked&&sp==='vxMother')&&a.role==='enc')
         prepareMob(a,g.campaign,guard?colony.stage:0)
-        if(caste(a)==='vxMother' && a.alive && !a.leaving){
+        if(sp==='vxMother' && a.alive && !a.leaving){
           // Wildlife saves the role string. Recover the colony number from it so
           // a restored Broodmother can still trigger the purge in section 13.
           if(colony && !locked && a.role===bossRole(colony)){
@@ -1180,9 +1298,14 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
             a.maxHp=state.motherMax??bossHp(colony)
           }
         }
+        if(!a.alive||a.frozen||a.hidden)continue
+        hive.push(a)
+        if(!leader&&sp==='vxGuard')leader=a
+        if(!queen&&a.vxCrowned&&!a.leaving)queen=a
       }
       for(const unit of squad)guardHiveHits(unit)
-      fight(g,w,dt,!building && eligible && (!strategic||colony&&!locked),colony?.stage)
+      fight(g,w,dt,!building && eligible && (!strategic||colony&&!locked),colony?.stage,leader,queen,swarmPower)
+      hive.length=0
       if(building)return
       if(strategic&&!colony)return
       if(base){
@@ -1270,202 +1393,347 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
   api.log('Voraxis Hive loaded')
 }
 
-// 6. Building a creature from reusable shapes
-// Wildlife handles visibility, terrain height, combat, death and serialization.
+// 6. Reading a creature model
+// Open models/README.md if you just want to give a Skitterling new jaws.
+// Like a weapon recipe, each file has named colours and a list of shapes.
+// Unlike a held weapon, a creature has several moving joints. A horn needs
+// to ride on the head even when the head turns during a bite. The artist
+// chooses the joint. Section 8 still decides when and how far it turns.
+//
+// The filenames come from this list, never from a save or another recipe.
+// Keeping these files under models/ also stops the game's props/ loader
+// from trying to register a moving animal as a stationary object.
+const creatureFiles={
+  vxSkitter:'skitterling', vxClaw:'riftclaw', vxSpine:'spinecaster',
+  vxGuard:'hive-warrior', vxSiege:'siege-behemoth', vxMother:'broodmother',
+  vxSkyreaver:'skyreaver', vxCore:'hive-spire', vxSporePod:'spore-spire',
+  vxLance:'hive-lance'
+}
+let creatureModels=new Map()
+
+// A joint has a name, a parent and a pivot measured from that parent.
+// Both the file checker and renderer use this list. A misspelled wing can
+// never end up silently glued to the ground. Order matters for animation.
+// The front left foot and rear right foot take their step together.
+function skeleton(id){
+  const joints=[]
+  if(!swarmCastes.has(id)&&id!=='vxMother'&&id!=='vxSkyreaver')return joints
+  joints.push(['head','body',0,.04,.55])
+  if(id==='vxMother')joints.push(['crest','head',0,.28,.16])
+  for(const [side,s] of [['left',-1],['right',1]]){
+    if(id==='vxSkyreaver'){
+      joints.push([side+'Wing','body',s*.23,.12,0])
+      continue
+    }
+    joints.push([side+'FrontLeg','body',s*.23,0,.27],[side+'RearLeg','body',s*.23,0,-.4])
+    if(['vxGuard','vxClaw','vxSiege'].includes(id))
+      joints.push([side+'Arm','body',s*.37,.13,.27])
+  }
+  // Each link starts at the previous one so a turn near the tail's base
+  // moves its tip as well. A winged animal has no walking tail.
+  if(id!=='vxSkyreaver')for(let i=0;i<6;i++)
+    joints.push(['tail'+(i+1),i?'tail'+i:'body',0,i<3?-.09:.075,i?-.27:-.55])
+  return joints
+}
+
+const dimensions={
+  shell:['w','h','d'],box:['w','h','d'],cone:['r','h'],cyl:['r','h'],sphere:['r']
+}
+const transforms=['x','y','z','rx','ry','rz']
+// Validate once when the mod loads. A bad file should point the artist
+// to the offending field before hundreds of animals try to draw it.
+// Limits on detail and part counts also bound the work for a large swarm.
+export function checkCreatureModel(id,model){
+  function check(ok,message){if(!ok)throw Error(message)}
+  function fields(obj,allowed,path){
+    check(obj&&typeof obj==='object'&&!Array.isArray(obj),path+' must be an object')
+    for(const key of Object.keys(obj))
+      check(allowed.includes(key),path+'.'+key+' is not a supported field')
+  }
+  const hex=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)
+  const size=value=>Number.isFinite(value)&&value>0&&value<=8
+  fields(model,['id','name','tiles','parts'],'model')
+  check(Object.hasOwn(creatureFiles,id)&&model.id===speciesId(id),'expected id '+speciesId(id))
+  if('name' in model)check(typeof model.name==='string','name must be text')
+  const {tiles,parts}=model
+  check(tiles&&typeof tiles==='object'&&!Array.isArray(tiles)&&
+    Object.keys(tiles).length>=1&&Object.keys(tiles).length<=16,'expected 1 to 16 named tiles')
+  for(const [name,tile] of Object.entries(tiles)){
+    check(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(name),'invalid tile name '+name)
+    fields(tile,['color','emissive'],'tiles.'+name)
+    check(hex(tile.color)&&(!('emissive' in tile)||hex(tile.emissive)),
+      'tiles.'+name+' needs #RRGGBB colours')
+  }
+  const joints=new Set(['body',...skeleton(id).map(j=>j[0])])
+  if(id==='vxSpine')joints.add('dart')
+  check(Array.isArray(parts)&&parts.length>0&&parts.length<=96,'expected 1 to 96 parts')
+  for(const [i,p] of parts.entries()){
+    const path='parts['+i+']'
+    check(typeof p?.op==='string'&&Object.hasOwn(dimensions,p.op),path+' has an unknown shape')
+    const round=p.op==='cone'||p.op==='cyl'
+    const sphere=p.op==='sphere'
+    const dims=dimensions[p.op]
+    const allowed=['joint','tile','op','center',...dims]
+    if(round)allowed.push('depthRadius','seg')
+    if(sphere)allowed.push('rings','seg')
+    if(id==='vxMother'&&p.joint!=='crest')allowed.push('form')
+    // The moving quill's transform comes from its target every frame.
+    // Reject offsets here instead of accepting values that get overwritten.
+    if(p.joint!=='dart')allowed.push(...transforms)
+    fields(p,allowed,path)
+    check(joints.has(p.joint),path+'.joint must be one of '+[...joints].join(', '))
+    check(typeof p.tile==='string'&&Object.hasOwn(tiles,p.tile),path+'.tile needs a defined tile')
+    if('center' in p)check(p.center===true,path+' uses centred shapes only')
+    if('form' in p)check(['normal','hive'].includes(p.form),path+'.form must be normal or hive')
+    for(const key of dims)check(size(p[key]),path+'.'+key+' must be greater than 0 and at most 8')
+    if('depthRadius' in p)check(size(p.depthRadius),path+'.depthRadius must be greater than 0 and at most 8')
+    for(const key of transforms)if(key in p)
+      check(Number.isFinite(p[key])&&Math.abs(p[key])<=8,path+'.'+key+' must be between -8 and 8')
+    if('seg' in p)check(Number.isInteger(p.seg)&&p.seg>=(sphere?4:3)&&p.seg<=12,
+      path+'.seg must be an integer from '+(sphere?4:3)+' to 12')
+    if('rings' in p)check(Number.isInteger(p.rings)&&p.rings>=3&&p.rings<=10,
+      path+'.rings must be an integer from 3 to 10')
+  }
+  check(parts.some(p=>p.joint==='body'&&!p.form),'include at least one shared body part')
+  if(id==='vxSpine')check(parts.filter(p=>p.joint==='dart').length===1,'expected exactly one dart')
+  return model
+}
+
+// Fetch once per startup, never once per creature. The mod API gives us
+// the right base URL for a local copy or a Workshop install. Replace the
+// map together after all reads finish so a reload cannot mix two versions.
+// No model data is written into a campaign, used to roll damage or fed to
+// the game's random generator.
+export async function loadCreatureModels(api,read=fetch){
+  const next=new Map()
+  if(api.url)await Promise.all(Object.entries(creatureFiles).map(async ([id,file])=>{
+    const path='models/'+file+'.json'
+    try{
+      const response=await read(api.url+path,{cache:'no-store'})
+      if(!response.ok)throw Error('HTTP '+response.status)
+      next.set(id,checkCreatureModel(id,await response.json()))
+    }catch(error){
+      api.warn(path+' — '+error.message+'. Using the original '+types[id][0]+' model.')
+    }
+  }))
+  creatureModels=next
+  if(api.url)api.log('Loaded '+next.size+' of '+Object.keys(creatureFiles).length+' Voraxis models from JSON')
+  return next.size
+}
+
+// Keep a rescue copy of the original silhouettes for a missing or broken
+// file. These loops describe the models that shipped in 1.0.6. They run
+// only for the affected species, never for a valid custom model. Building
+// the same kind of recipe here lets both paths share one renderer.
+function originalModel(id){
+  const tiles={
+    chitin:{color:'#321d49',emissive:'#351953'},
+    violet:{color:'#8747ae',emissive:'#8039ac'},
+    bone:{color:'#ffe0ad',emissive:'#b19470'},
+    muscle:{color:'#b72d52',emissive:'#842142'},
+    amber:{color:'#ff922b',emissive:'#ff740c'}
+  }
+  const parts=[],palette=Object.keys(tiles)
+  const body='body',head='head',crest='crest'
+  function piece(joint,c,x,y,z,w,h,d,rx=0,rz=0,point=false){
+    const shape=point?{op:'cone',r:w,h,depthRadius:d}:{op:'shell',w:w*2,h:h*2,d:d*2}
+    parts.push({joint,tile:palette[c],x,y,z,rx,rz,...shape})
+  }
+  if(id==='vxMother'){
+    for(let i=-2;i<=2;i++){
+      const h=1.05-Math.abs(i)*.17
+      piece(crest,2,i*.21,h*.42,0,.13,h,.14,-.38,-i*.32,true)
+      piece(crest,4,i*.18,.14,.09,.095,.14,.1)
+    }
+  }
+  if(id==='vxSkyreaver'){
+    piece(body,0,0,0,0,.36,.28,.88)
+    piece(head,4,0,.06,.18,.25,.18,.36)
+    for(const side of [-1,1]){
+      const wing=side<0?'leftWing':'rightWing'
+      for(let i=0;i<4;i++){
+        piece(wing,i===0?1:3,side*(.78-.11*i),0,.32-i*.24,.84-i*.11,.065,.21)
+      }
+      piece(wing,2,side*1.45,0,.24,.09,.58,.1,0,-side*1.7,true)
+      piece(body,2,side*.14,0,-.92,.08,.85,.09,-1.9,0,true)
+    }
+  }else if(id==='vxSporePod'||id==='vxLance'){
+    const lance=id==='vxLance'
+    piece(body,0,0,-.25,0,.94,.56,.94)
+    piece(body,3,0,.55,0,.41,1.15,.41)
+    for(let j=0;j<6;j++){
+      const x=Math.sin(j*Math.PI/3),z=Math.cos(j*Math.PI/3)
+      piece(body,1,x*.58,0,z*.58,.29,.95,.29,-z*.44,x*.44,true)
+      if(lance)piece(body,2,x*.31,1.4,z*.31,.17,1.65,.17,z*.13,-x*.13,true)
+      else piece(body,4,x*.43,1.03,z*.43,.34,.44,.34)
+    }
+    piece(body,4,0,1.51,0,.24,.65,.24)
+  }else if(id==='vxCore'){
+    // A stationary ring of chitin surrounds a bright central spore sac.
+    // Reuse the creature rig so fog, health bars and cleanup work here too.
+    piece(body,0,0,-.48,0,1.45,.58,1.45)
+    piece(body,3,0,.16,0,.8,1.12,.8)
+    piece(body,4,0,1,0,.53,.64,.53)
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,x=Math.sin(a),z=Math.cos(a)
+      piece(body,1,x*.8,0,z*.8,.39,.76,.39)
+      piece(body,2,x*.88,.85,z*.88,.21,1.5,.21,-z*.27,x*.27,true)
+      piece(body,4,x*1.15,-.15,z*1.15,.15,.19,.15)
+    }
+  }else{
+    piece(body,3,0,0,0,.38,.33,.78)
+    for(let i=0;i<4;i++){
+      piece(body,i%2,0,.17,.34-i*.26,.49-i*.04,.28,.39,-.28)
+      piece(body,2,0,.48,.28-i*.26,.087,.39,.1,-.72,0,true)
+    }
+    piece(head,0,0,0,.14,.31,.26,.43)
+    piece(head,1,0,.14,.08,.34,.2,.48,.25)
+
+    // Here s means left or right. Multiplying x by -1 mirrors the same
+    // design across the body. The loop also builds a front and rear leg.
+    for(const s of [-1,1]){
+      piece(head,4,s*.21,.03,.4,.08,.055,.11)
+      piece(head,2,s*.14,-.18,.47,.069,.34,.07,2.45,0,true)
+      for(const z of [.27,-.4]){
+        const leg=(s<0?'left':'right')+(z>0?'FrontLeg':'RearLeg')
+        piece(leg,1,s*.19,-.12,-.1,.16,.35,.17,.55,s*.8)
+        piece(leg,2,s*.35,-.47,-.09,.11,.69,.12,2.82,0,true)
+        piece(leg,0,s*.35,-.76,.05,.095,.08,.24)
+      }
+
+      // A continue skips the arm pieces for this side. Skitterlings get jaws,
+      // Spinecasters get quills and Broodmothers get egg sacs. Warriors and
+      // Behemoths keep their claws along with their extra armor.
+      if(id==='vxSkitter'){
+        piece(head,2,s*.22,-.09,.56,.09,.51,.08,1.4,s*.26,true)
+        continue
+      }
+      if(id==='vxSpine'){
+        piece(body,1,s*.36,.35,-.13,.22,.23,.72)
+        for(let j=0;j<3;j++)
+          piece(body,2,s*(.3+j*.10),.54,-.23,.065,.94,.065,1.38,0,true)
+        continue
+      }
+      if(id==='vxGuard'){
+        piece(body,0,s*.48,.36,.29,.35,.25,.4)
+        for(let j=0;j<3;j++)
+          piece(body,j===1?4:2,s*(.12+j*.14),.63,.13,.09,.87-j*.11,.09,-.4,-s*.45,true)
+      }
+      if(id==='vxSiege'){
+        piece(body,0,s*.43,.1,.1,.4,.5,.68)
+        piece(head,2,s*.34,.02,.71,.17,1.12,.18,1.21,-s*.24,true)
+        piece(head,1,0,.19,.21,.56,.26,.5)
+      }
+      if(id==='vxMother'){
+        piece(body,0,0,.12,-.79,.75,.68,.94)
+        for(let j=0;j<4;j++){
+          piece(body,3,s*.56,.26,-.34-j*.29,.29,.36,.25)
+          piece(body,4,s*.66,.51,-.34-j*.29,.12,.13,.12)
+        }
+        continue
+      }
+      const arm=s<0?'leftArm':'rightArm'
+      piece(arm,3,s*.21,.14,.13,.115,.34,.13,.7,-s*.77)
+      piece(arm,1,s*.41,.27,.47,.16,.15,.48,-.22)
+      piece(arm,2,s*.41,-.07,.92,.14,.95,.17,2.67,s*-.18,true)
+    }
+
+    for(let i=0;i<6;i++){
+      piece('tail'+(i+1),i===5?2:i%2,0,0,-.13,.2-i*.026,.17-i*.02,.255)
+    }
+  }
+  if(id==='vxSpine')parts.push({joint:'dart',tile:'amber',op:'cone',r:.07,h:1.5})
+  return {tiles,parts}
+}
+
+// 7. Building a creature from reusable shapes
+// One geometry describes a unit shape. For example two horns can share
+// a cone even if one is twice as long. Scale each mesh to its own size
+// and the swarm renderer can still draw both horns in the same batch.
+// The game bundles Three.js under short names. The installed build uses
+// ag for an octahedron, d for a cone, c for a cylinder, B for a box and
+// f for a sphere. These private names can change with a game update.
+function shapeFor(T,shapes,p){
+  const seg=p.seg??(p.op==='sphere'?8:6),rings=p.rings??5
+  const key=p.op+':'+seg+':'+rings
+  if(!shapes.has(key)){
+    let shape
+    switch(p.op){
+      case 'shell': shape=new T.ag(1,1);break
+      case 'box': shape=new T.B(1,1,1);break
+      case 'cone': shape=new T.d(1,1,seg);break
+      case 'cyl': shape=new T.c(1,1,1,seg);break
+      case 'sphere': shape=new T.f(1,seg,rings);break
+    }
+    shapes.set(key,shape)
+  }
+  return shapes.get(key)
+}
+
 class Brood {
   constructor(scene,T,id) {
     this.id=id
     this.scene=scene
     this.T=T
     this.slots=new Set()
-
-    // T.ag makes a faceted shell and T.d makes a cone. All creatures of
-    // this species share those shapes and the same five materials.
-    // Color slots 0 through 4 are dark shell, violet, bone, muscle and amber.
-    this.shell=new T.ag(1,1)
-    this.spike=new T.d(1,1,6)
-    // A little light from the plates keeps the purple outline and pale
-    // spines readable on dark ground. The visibility check in put still
-    // hides the whole creature when the squad loses sight of it.
-    const glow=[0x351953,0x8039ac,0xb19470,0x842142,0xff740c]
-    this.colors=[0x321d49,0x8747ae,0xffe0ad,0xb72d52,0xff922b].map((color,i)=>
-      new T.t({color,flatShading:true,emissive:glow[i]}))
-    // A sprite faces the camera even when its parent turns. All members
-    // of this species can share two materials. Only the width of the red
-    // strip changes per creature, so one wound cannot drain a whole pack.
-    this.meters=[0x180e1e,0xff5349].map(color=>new T.aP({
-      color,depthWrite:false,depthTest:false,fog:false,toneMapped:false
+    this.joints=skeleton(id)
+    this.shapes=new Map()
+    const model=creatureModels.get(id)??originalModel(id)
+    this.colors=new Map()
+    for(const [name,{color,emissive}] of Object.entries(model.tiles)){
+      // A little glow keeps pale spines readable at night. The visibility
+      // check in put still hides the whole creature behind the fog.
+      this.colors.set(name,new T.t({color,flatShading:true,emissive:emissive??0}))
+    }
+    this.parts=model.parts.map(p=>({
+      p,geometry:shapeFor(T,this.shapes,p),material:this.colors.get(p.tile)
     }))
   }
-  alloc() {
-
-    // The root moves the entire animal. The body can lean or fall without
-    // changing the animal's position on the navigation grid.
-    const T=this.T, root=new T.J(), body=new T.J(), legs=[], arms=[], tail=[]
-    const id=this.id, size=types[id][7]
+  alloc(){
+    const T=this.T,root=new T.J(),body=new T.J(),legs=[],arms=[],tail=[]
+    const id=this.id,size=types[id][7]
     root.name='fauna:'+id
     root.scale.setScalar(size)
     root.userData.fauna=true
     root.add(body)
 
-    // A joint is an empty group. Moving it also moves everything attached
-    // to it. A leg can swing at the hip while the foot stays attached.
-    function joint(parent,x,y,z) {
-      const j=new T.J()
-      parent.add(j)
-      j.position.set(x,y,z)
-      return j
+    // Build the joints even if an artist leaves one bare. An empty hip
+    // still takes its step so removing a foot never swaps the gait of the
+    // remaining legs. The crest follows the head as the mother bites.
+    const joints={body}
+    for(const [name,parent,x,y,z] of this.joints){
+      const joint=joints[name]=new T.J()
+      joints[parent].add(joint)
+      joint.position.set(x,y,z)
+      if(name.endsWith('Leg'))legs.push(joint)
+      if(name.endsWith('Arm')||name.endsWith('Wing'))arms.push(joint)
+      if(name.startsWith('tail'))tail.push(joint)
     }
-
-    // Each piece takes a parent, color number, position, scale and two
-    // rotations in radians. Set point to true for a cone. For example,
-    // the first body piece uses color 3 and stretches along the z axis.
-    const piece=(parent,c,x,y,z,w,h,d,rx=0,rz=0,point=false)=>{
-      const mesh=new T.v(point?this.spike:this.shell,this.colors[c])
-      mesh.position.set(x,y,z)
-      mesh.scale.set(w,h,d)
-      mesh.rotation.set(rx,0,rz)
+    const {head,crest}=joints
+    if(crest)crest.visible=false
+    const variants=[]
+    let dart=null
+    for(const {p,geometry,material} of this.parts){
+      const mesh=new T.v(geometry,material)
+      mesh.position.set(p.x??0,p.y??0,p.z??0)
+      mesh.rotation.set(p.rx??0,p.ry??0,p.rz??0)
+      // A shell has unit radius and spans two units. A box spans one.
+      // Halving shell dimensions keeps w, h and d consistent for artists.
+      if(p.op==='shell')mesh.scale.set(p.w/2,p.h/2,p.d/2)
+      else if(p.op==='box')mesh.scale.set(p.w,p.h,p.d)
+      else if(p.op==='sphere')mesh.scale.setScalar(p.r)
+      else mesh.scale.set(p.r,p.h,p.depthRadius??p.r)
       mesh.castShadow=true
       mesh.userData.noInstance=true
-      parent.add(mesh)
-      return mesh
+      if(p.joint==='dart'){
+        // A fired quill travels independently of the body as it recoils.
+        // The swarm template recognises this one moving mesh by identity.
+        dart=mesh
+        root.add(mesh)
+      }else joints[p.joint].add(mesh)
+      if(p.form)variants.push({mesh,hive:p.form==='hive'})
     }
-    const head=joint(body,0,.04,.55)
-    // The crest follows the head when she bites. The same model slot can
-    // draw a regular mother later, so put() resets both size and visibility.
-    let crest
-    if(id==='vxMother'){
-      crest=joint(head,0,.28,.16)
-      crest.visible=false
-      for(let i=-2;i<=2;i++){
-        const h=1.05-Math.abs(i)*.17
-        piece(crest,2,i*.21,h*.42,0,.13,h,.14,-.38,-i*.32,true)
-        piece(crest,4,i*.18,.14,.09,.095,.14,.1)
-      }
-    }
-    if(id==='vxSkyreaver'){
-      piece(body,0,0,0,0,.36,.28,.88)
-      piece(head,4,0,.06,.18,.25,.18,.36)
-      for(const side of [-1,1]){
-        const wing=joint(body,side*.23,.12,0)
-        arms.push(wing)
-        for(let i=0;i<4;i++){
-          piece(wing,i===0?1:3,side*(.78-.11*i),0,.32-i*.24,.84-i*.11,.065,.21)
-        }
-        piece(wing,2,side*1.45,0,.24,.09,.58,.1,0,-side*1.7,true)
-        piece(body,2,side*.14,0,-.92,.08,.85,.09,-1.9,0,true)
-      }
-    }else if(id==='vxSporePod'||id==='vxLance'){
-      const lance=id==='vxLance'
-      piece(body,0,0,-.25,0,.94,.56,.94)
-      piece(body,3,0,.55,0,.41,1.15,.41)
-      for(let j=0;j<6;j++){
-        const x=Math.sin(j*Math.PI/3),z=Math.cos(j*Math.PI/3)
-        piece(body,1,x*.58,0,z*.58,.29,.95,.29,-z*.44,x*.44,true)
-        if(lance)piece(body,2,x*.31,1.4,z*.31,.17,1.65,.17,z*.13,-x*.13,true)
-        else piece(body,4,x*.43,1.03,z*.43,.34,.44,.34)
-      }
-      piece(body,4,0,1.51,0,.24,.65,.24)
-    }else if(id==='vxCore'){
-      // A stationary ring of chitin surrounds a bright central spore sac.
-      // Reuse the creature rig so fog, health bars and cleanup work here too.
-      piece(body,0,0,-.48,0,1.45,.58,1.45)
-      piece(body,3,0,.16,0,.8,1.12,.8)
-      piece(body,4,0,1,0,.53,.64,.53)
-      for(let i=0;i<8;i++){
-        const a=i*Math.PI/4,x=Math.sin(a),z=Math.cos(a)
-        piece(body,1,x*.8,0,z*.8,.39,.76,.39)
-        piece(body,2,x*.88,.85,z*.88,.21,1.5,.21,-z*.27,x*.27,true)
-        piece(body,4,x*1.15,-.15,z*1.15,.15,.19,.15)
-      }
-    }else{
-      piece(body,3,0,0,0,.38,.33,.78)
-      for(let i=0;i<4;i++){
-        piece(body,i%2,0,.17,.34-i*.26,.49-i*.04,.28,.39,-.28)
-        piece(body,2,0,.48,.28-i*.26,.087,.39,.1,-.72,0,true)
-      }
-      piece(head,0,0,0,.14,.31,.26,.43)
-      piece(head,1,0,.14,.08,.34,.2,.48,.25)
-
-      // 7. Making the six silhouettes
-      // Here s means left or right. Multiplying x by -1 mirrors the same
-      // design across the body. The loop also builds a front and rear leg.
-      for(const s of [-1,1]){
-        piece(head,4,s*.21,.03,.4,.08,.055,.11)
-        piece(head,2,s*.14,-.18,.47,.069,.34,.07,2.45,0,true)
-        for(const z of [.27,-.4]){
-          const leg=joint(body,s*.23,0,z)
-          legs.push(leg)
-          piece(leg,1,s*.19,-.12,-.1,.16,.35,.17,.55,s*.8)
-          piece(leg,2,s*.35,-.47,-.09,.11,.69,.12,2.82,0,true)
-          piece(leg,0,s*.35,-.76,.05,.095,.08,.24)
-        }
-
-        // A continue skips the arm pieces for this side. Skitterlings get jaws,
-        // Spinecasters get quills and Broodmothers get egg sacs. Warriors and
-        // Behemoths keep their claws along with their extra armor.
-        if(id==='vxSkitter'){
-          piece(head,2,s*.22,-.09,.56,.09,.51,.08,1.4,s*.26,true)
-          continue
-        }
-        if(id==='vxSpine'){
-          piece(body,1,s*.36,.35,-.13,.22,.23,.72)
-          for(let j=0;j<3;j++)
-            piece(body,2,s*(.3+j*.10),.54,-.23,.065,.94,.065,1.38,0,true)
-          continue
-        }
-        if(id==='vxGuard'){
-          piece(body,0,s*.48,.36,.29,.35,.25,.4)
-          for(let j=0;j<3;j++)
-            piece(body,j===1?4:2,s*(.12+j*.14),.63,.13,.09,.87-j*.11,.09,-.4,-s*.45,true)
-        }
-        if(id==='vxSiege'){
-          piece(body,0,s*.43,.1,.1,.4,.5,.68)
-          piece(head,2,s*.34,.02,.71,.17,1.12,.18,1.21,-s*.24,true)
-          piece(head,1,0,.19,.21,.56,.26,.5)
-        }
-        if(id==='vxMother'){
-          piece(body,0,0,.12,-.79,.75,.68,.94)
-          for(let j=0;j<4;j++){
-            piece(body,3,s*.56,.26,-.34-j*.29,.29,.36,.25)
-            piece(body,4,s*.66,.51,-.34-j*.29,.12,.13,.12)
-          }
-          continue
-        }
-        const arm=joint(body,s*.37,.13,.27)
-        arms.push(arm)
-        piece(arm,3,s*.21,.14,.13,.115,.34,.13,.7,-s*.77)
-        piece(arm,1,s*.41,.27,.47,.16,.15,.48,-.22)
-        piece(arm,2,s*.41,-.07,.92,.14,.95,.17,2.67,s*-.18,true)
-      }
-
-      // Attach each segment to the one before it. A small turn near the base
-      // moves the entire tail, while a turn at the tip moves just that piece.
-      let link=body
-      for(let i=0;i<6;i++){
-        link=joint(link,0,i<3?-.09:.075,i?-.27:-.55)
-        tail.push(link)
-        piece(link,i===5?2:i%2,0,0,-.13,.2-i*.026,.17-i*.02,.255)
-      }
-    }
-    const dart=id==='vxSpine'?piece(root,4,0,0,0,.07,1.5,.07,0,0,true):null
-    // Attach both strips to the root so hiding a creature in fog also
-    // hides its health. Keep the smallest bars readable when zoomed out.
-    // The root already scales everything by size, so divide it out once.
-    const width=(1.06+.95*size)/size
-    const [track,fill]=this.meters.map((material,i)=>{
-      const strip=new T.aO(material)
-      strip.visible=false
-      strip.renderOrder=900+i
-      strip.raycast=()=>{}
-      strip.position.y=2.45
-      const height=i ? .15 : .26
-      strip.scale.set(width+(i?0:.12/size),height/size,1)
-      strip.center.y=.5-.85*size/height
-      root.add(strip)
-      return strip
-    })
-    const slot={root,body,head,crest,legs,arms,tail,dart,track,fill,width}
+    const slot={root,body,head,crest,variants,legs,arms,tail,dart}
     this.slots.add(slot)
     this.scene.add(root)
     return slot
@@ -1478,24 +1746,16 @@ class Brood {
     this.place(slot,a,visible,attached)
     if(visible)this.animate(slot,a,attached)
   }
-  place({root,crest,track,fill,width},a,visible,attached){
+  place({root,crest,variants},a,visible,attached){
     root.visible=visible
     if(!visible)return
     if(crest){
       crest.visible=!!a.vxCrowned
+      // Reusing a boss slot for a regular mother must hide every special
+      // plate and restore any parts reserved for the ordinary form.
+      for(const {mesh,hive} of variants)mesh.visible=hive===crest.visible
       root.scale.setScalar(types.vxMother[7]*(crest.visible?1.25:1))
     }
-    // Wildlife stores maximum health in the species definition. Army
-    // creatures copy the living unit's current and maximum HP below.
-    // Sprite centres use fractions of their own width. Dividing by the
-    // fraction remaining keeps the left edge anchored as health falls.
-    const fraction=Math.min(1,a.hp/(a.maxHp??a.def.hp))
-    track.visible=fill.visible=!!a.alive&&fraction>0
-    if(fill.visible){
-      fill.scale.x=width*fraction
-      fill.center.x=.5/fraction
-    }
-
     // Army models inherit position and heading from the unit's own mesh.
     if(!attached){
       const {x,z}=a.pos
@@ -1503,7 +1763,7 @@ class Brood {
       root.rotation.y=a.yaw
     }
   }
-  animate({root,body,head,legs,arms,tail,dart,track,fill},a,attached){
+  animate({root,body,head,legs,arms,tail,dart},a,attached){
     // One full step runs from phase 0 to 1. Multiplying by two times pi
     // turns that into a full sine wave. The attack uses half a wave so
     // the arm moves forward and returns to rest in a single strike.
@@ -1512,11 +1772,9 @@ class Brood {
     if(caste(a)==='vxSkyreaver'){
       body.position.y=(attached?0:2.1)+.2*Math.sin(a.age*3)
       arms.forEach((wing,i)=>wing.rotation.z=(i?1:-1)*(.22+.55*Math.sin(a.age*11)))
-      track.position.y=fill.position.y=attached?1:3.1
       return
     }
     if(caste(a)==='vxCore'||airCastes.includes(caste(a))){
-      track.position.y=fill.position.y=caste(a)==='vxCore'?2.45:3.25
       root.rotation.y=0
       body.position.y=.81-a.death*.65
       body.scale.y=(1-a.death*.8)*(1+.03*Math.sin(a.age*2))
@@ -1558,7 +1816,7 @@ class Brood {
   release(slot){slot.root.removeFromParent();this.slots.delete(slot)}
   dispose(){
     for(const slot of this.slots)this.release(slot)
-    for(const res of [this.shell,this.spike,...this.colors,...this.meters])res.dispose()
+    for(const res of [...this.shapes.values(),...this.colors.values()])res.dispose()
   }
 }
 
@@ -1579,8 +1837,6 @@ class Swarm extends Brood {
     // belongs in the scene or in the set of living drawing slots.
     const pose=this.pose=super.alloc()
     super.release(pose)
-    pose.track.removeFromParent()
-    pose.fill.removeFromParent()
     pose.root.matrixAutoUpdate=false
     this.batches=[]
     this.capacity=0
@@ -1604,19 +1860,16 @@ class Swarm extends Brood {
     }
   }
   alloc(){
-    // The two camera-facing health strips still belong to one animal.
-    // A root holds its position and yaw until the next wildlife draw.
-    const root=new this.T.J(),{width}=this.pose
+    // Only the shared batches belong in the scene. The root keeps the
+    // transform for one animal without making Three.js visit an extra
+    // scene node every frame. The HUD can still read its position.
+    const root=new this.T.J()
     root.name=this.pose.root.name
     root.scale.copy(this.pose.root.scale)
     root.userData.fauna=true
     root.visible=false
-    const track=this.pose.track.clone(),fill=this.pose.fill.clone()
-    track.raycast=fill.raycast=()=>{}
-    root.add(track,fill)
-    const slot={root,track,fill,width}
+    const slot={root}
     this.slots.add(slot)
-    this.scene.add(root)
     return slot
   }
   put(slot,a,visible){
@@ -1676,7 +1929,7 @@ class Swarm extends Brood {
     }
     for(const {mesh} of this.batches){
       mesh.visible=mesh.count>0
-      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
+      if(mesh.visible)uploadInstances(mesh.instanceMatrix,mesh.count)
     }
   }
   dispose(){
@@ -1686,6 +1939,235 @@ class Swarm extends Brood {
       batch.mesh=null
     }
     this.capacity=0
+    super.dispose()
+  }
+}
+
+// 8a. Let the graphics card move the Skitterlings
+// The game still walks each animal across the map and checks whether we
+// can see it. The old path then built 35 world matrices per visible bug.
+// Here we bake the JSON parts into one mesh once, in joint-local space.
+// One root matrix and seven animation values now describe an entire bug.
+//
+// This is a private Three.js hook, outside the Dropnauts mod API. Only
+// use it with a renderer and shader layout we have checked. Other builds,
+// ordinary army attachments and every other species keep their old rigs.
+function skitterGPU(T,renderer){
+  const A=T.aD,lib=A?.ShaderLib
+  if(!renderer?.isWebGLRenderer||!renderer.capabilities?.isWebGL2||
+     A?.REVISION!=='170'||!A.InstancedBufferAttribute||!A.MeshDepthMaterial||
+     !A.MeshDistanceMaterial||!lib?.lambert?.fragmentShader?.includes('vec3 totalEmissiveRadiance = emissive;'))
+    return false
+  return [lib.lambert,lib.depth,lib.distanceRGBA].every(program=>
+    ['#include <common>','void main() {','#include <begin_vertex>','#include <beginnormal_vertex>']
+      .every(mark=>program?.vertexShader?.includes(mark)))
+}
+
+// This short program runs on the GPU for each vertex of the animal.
+// vxJoint identifies the moving group the artist picked in the recipe.
+// The pivot list comes straight from the same skeleton the CPU uses.
+// Each column in a rotation matrix describes where one axis ends up.
+const skitterShader=`
+attribute float vxJoint;
+attribute vec4 vxWalk;
+attribute vec3 vxHit;
+uniform vec3 vxPivot[12];
+
+mat3 vxTurnX(float angle) {
+  float c=cos(angle), s=sin(angle);
+  return mat3(1.,0.,0., 0.,c,s, 0.,-s,c);
+}
+mat3 vxTurnY(float angle) {
+  float c=cos(angle), s=sin(angle);
+  return mat3(c,0.,-s, 0.,1.,0., s,0.,c);
+}
+mat3 vxTurnZ(float angle) {
+  float c=cos(angle), s=sin(angle);
+  return mat3(c,s,0., -s,c,0., 0.,0.,1.);
+}
+
+void vxAnimate(out mat3 turn, out vec3 offset) {
+  float cycle=vxWalk.x*6.28318530718;
+  float stride=sin(cycle)*vxWalk.y;
+  float bite=sin(max(0.,vxWalk.z)*3.14159265359);
+  int joint=int(vxJoint);
+  turn=mat3(1.);
+  offset=vxPivot[joint];
+  if(joint==1) {
+    turn=vxTurnX(.26*bite-.1*vxWalk.w);
+  } else if(joint>=2 && joint<=5) {
+    // Diagonal feet move together, just as they do in animate().
+    turn=vxTurnX((joint==2 || joint==5 ? .66 : -.66)*stride);
+  } else if(joint>=6) {
+    // Start at the chosen tail segment and work back towards the hips.
+    // Every parent rotates both the piece and the offset of its child.
+    offset=vec3(0.);
+    for(int i=5;i>=0;i--) {
+      if(i+6>joint) continue;
+      mat3 bend=vxTurnY(.17*sin(cycle-float(i)*.66));
+      offset=vxPivot[i+6]+bend*offset;
+      turn=bend*turn;
+    }
+  }
+  // Three.js uses XYZ Euler order. A vertex rolls about Z before the
+  // body pitches about X. Move the whole animal down as it falls.
+  mat3 lean=vxTurnX(.18*bite-.14*vxHit.x)*vxTurnZ(vxHit.y*vxHit.z*1.45);
+  offset=lean*offset+vec3(0.,.81+.05*abs(stride)-.48*vxHit.y,.22*bite);
+  turn=lean*turn;
+}
+`
+
+// The colour, sunlight shadow and point-light shadow passes must agree.
+// A missing depth hook leaves a stationary shadow under a walking animal.
+// Apply the rotation to normals too, so light follows a moving plate.
+function skinSkitter(material,pivots,paint=false){
+  material.customProgramCacheKey=()=>paint?'local.voraxis:skitter-lit-v1':'local.voraxis:skitter-depth-v1'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.vxPivot={value:pivots}
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\n'+skitterShader+
+        (paint?'attribute vec3 vxGlow; varying vec3 vxLight;\n':''))
+      .replace('void main() {','void main() {\nmat3 vxTurn; vec3 vxOffset; vxAnimate(vxTurn,vxOffset);\n'+
+        (paint?'vxLight=vxGlow;\n':''))
+      .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=vxTurn*objectNormal;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=vxTurn*transformed+vxOffset;')
+    if(paint)shader.fragmentShader='varying vec3 vxLight;\n'+shader.fragmentShader
+      .replace('vec3 totalEmissiveRadiance = emissive;','vec3 totalEmissiveRadiance = vxLight;')
+  }
+  return material
+}
+
+// Copy the artist's local scale and rotations into the vertices once.
+// Shared primitives stay untouched. Each triangle carries its own tile
+// colours, so even an extra eye colour no longer forces a separate draw.
+// A shell has 32 triangles. Three.js gives us 96 triangle corners, but
+// only 18 distinct combinations of position and normal. The normal tells
+// the light which way a surface faces. Two faces can meet at a point and
+// still need different normals, especially around a horn's flat base.
+// Keep both when they differ. Start a new lookup for every piece so we
+// also preserve its colour, glow and moving joint. This work happens once
+// when the rig is built, never for each animal or frame.
+function skitterGeometry(A,batches,joints){
+  const positions=[],normals=[],colors=[],glows=[],ids=[],indices=[]
+  for(const {geometry,material,parts} of batches){
+    for(const {joint,local} of parts){
+      const part=geometry.clone().applyMatrix4(local)
+      const {position,normal}=part.attributes
+      const vertices=new Map(),code=joints.indexOf(joint)
+      if(code<0)throw Error('Unexpected Skitterling joint')
+      // Walk the original triangle order, including shapes that already
+      // have an index. Number only the vertices actually used by a face.
+      const index=part.index
+      for(let corner=0;corner<(index?.count??position.count);corner++){
+        const i=index?index.getX(corner):corner
+        const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+        const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i)
+        const key=[x,y,z,nx,ny,nz].join(',')
+        const existing=vertices.get(key)
+        if(existing!==undefined){
+          indices.push(existing)
+          continue
+        }
+        vertices.set(key,ids.length)
+        indices.push(ids.length)
+        positions.push(x,y,z)
+        normals.push(nx,ny,nz)
+        colors.push(material.color.r,material.color.g,material.color.b)
+        glows.push(material.emissive.r,material.emissive.g,material.emissive.b)
+        ids.push(code)
+      }
+      part.dispose()
+    }
+  }
+  const shape=new A.BufferGeometry()
+  shape.setIndex(indices)
+  for(const [name,values] of Object.entries({position:positions,normal:normals,color:colors,vxGlow:glows,vxJoint:ids}))
+    shape.setAttribute(name,new A.Float32BufferAttribute(values,name==='vxJoint'?1:3))
+  return shape
+}
+
+// A batch grows to fit the largest wave we have seen. After a fight or
+// behind fog, only the first few entries may contain visible creatures.
+// Update ranges count numbers, so a matrix uses 16 and a hit pose uses 3.
+// Replace any pending range if the previous draw was skipped. On older
+// renderers without partial uploads we can still send the whole buffer.
+function uploadInstances(field,count){
+  if(field.clearUpdateRanges&&field.addUpdateRange){
+    field.clearUpdateRanges()
+    field.addUpdateRange(0,count*field.itemSize)
+  }
+  field.needsUpdate=true
+}
+
+class SkitterSwarm extends Swarm {
+  constructor(scene,T,id){
+    super(scene,T,id)
+    const A=T.aD,{body,head,legs,tail}=this.pose
+    const joints=[body,head,...legs,...tail]
+    const pivots=joints.map(j=>j.position.clone())
+    this.gpu={
+      template:skitterGeometry(A,this.batches,joints),
+      material:skinSkitter(new A.MeshLambertMaterial({vertexColors:true,flatShading:true}),pivots,true),
+      depth:skinSkitter(new A.MeshDepthMaterial({depthPacking:A.RGBADepthPacking}),pivots),
+      distance:skinSkitter(new A.MeshDistanceMaterial(),pivots)
+    }
+  }
+  removeBuffer(){
+    const mesh=this.gpu.mesh
+    if(!mesh)return
+    mesh.removeFromParent()
+    mesh.geometry.dispose()
+    mesh.dispose()
+    this.gpu.mesh=null
+  }
+  reserve(count){
+    if(count<=this.capacity)return
+    this.removeBuffer()
+    this.capacity=Math.max(16,count,this.capacity*2)
+    const A=this.T.aD,gpu=this.gpu,shape=gpu.template.clone()
+    const stream=size=>new A.InstancedBufferAttribute(new Float32Array(this.capacity*size),size)
+      .setUsage(A.DynamicDrawUsage)
+    shape.setAttribute('vxWalk',stream(4))
+    shape.setAttribute('vxHit',stream(3))
+    const mesh=gpu.mesh=new A.InstancedMesh(shape,gpu.material,this.capacity)
+    mesh.instanceMatrix.setUsage(A.DynamicDrawUsage)
+    mesh.name='fauna:'+this.id
+    mesh.userData.fauna=mesh.userData.noInstance=true
+    mesh.castShadow=true
+    mesh.customDepthMaterial=gpu.depth
+    mesh.customDistanceMaterial=gpu.distance
+    mesh.frustumCulled=false
+    mesh.raycast=()=>{}
+    mesh.count=0
+    this.scene.add(mesh)
+  }
+  flush(){
+    this.reserve(this.slots.size)
+    const mesh=this.gpu.mesh
+    if(!mesh)return
+    const {vxWalk,vxHit}=mesh.geometry.attributes
+    let i=0
+    for(const {root,animal:a} of this.slots){
+      // Keep the fog check on the CPU. An unseen creature must never
+      // enter the draw list, even when its old slot is reused.
+      if(!root.visible||!a)continue
+      root.updateMatrix()
+      mesh.setMatrixAt(i,root.matrix)
+      vxWalk.setXYZW(i,a.phase,a.stride,a.atk,a.head)
+      vxHit.setXYZ(i,a.flinch,a.death,a.fall)
+      i++
+    }
+    mesh.count=i
+    mesh.visible=i>0
+    if(!i)return
+    uploadInstances(mesh.instanceMatrix,i)
+    uploadInstances(vxWalk,i)
+    uploadInstances(vxHit,i)
+  }
+  dispose(){
+    this.removeBuffer()
+    const {template,material,depth,distance}=this.gpu
+    for(const res of [template,material,depth,distance])res.dispose()
     super.dispose()
   }
 }
@@ -3006,7 +3488,6 @@ export function installArmy(api,core,T){
     let a=animals.get(this)
     if(!a&&this.side==='hostile'&&belongs(this)&&this.alive)a=convert(this,g)
     if(!a||!this.alive){
-      if(a?.slot)a.slot.track.visible=a.slot.fill.visible=false
       return original.call(this,dt,g)
     }
     // The saved HP arrive after setup. Apply the new limit once here so
@@ -3511,7 +3992,7 @@ function tendDefences(g,w,colony,spawn){
     else living.add(slot)
   }
   for(const a of world.list){
-    if(!a.alive||!airCastes.includes(caste(a)))continue
+    if(a.sp===skitterId||!a.alive||!airCastes.includes(caste(a)))continue
     // A tactical save can outlive the infection. Let the wildlife renderer
     // retire old bodies without awarding kills against the new colony.
     if(!pad||!colony||a.role!==airRole(colony,caste(a))||!airReady(g,colony,caste(a))||living.has(caste(a))){
@@ -3562,8 +4043,8 @@ function intercept(g,world,craft){
   if(!colony||!(y>1)||craft.phase==='falling'||craft.phase==='done'||
      craft.isKestrel&&g.ship?.state==='landed')return
   const hits=[],now=g.campaign.time
-  for(const a of [...world.list,...(g.drones||[])]){
-    if(!a.alive||a.hidden||!Object.hasOwn(airGuns,caste(a))||a.role!==airRole(colony,caste(a),a.vxIndex)||
+  for(const group of [world.list,g.drones||[]])for(const a of group){
+    if(a.sp===skitterId||!a.alive||a.hidden||!Object.hasOwn(airGuns,caste(a))||a.role!==airRole(colony,caste(a),a.vxIndex)||
        !airReady(g,colony,caste(a),a.vxIndex))continue
     const [range,damage,delay,color]=airGuns[caste(a)]
     const d=Math.hypot(x-a.pos.x,y,z-a.pos.z)

@@ -1,0 +1,28 @@
+{
+  "id": "local.voraxis:vxLance",
+  "name": "Hive Lance",
+  "tiles": {
+    "chitin": { "color": "#321d49", "emissive": "#351953" },
+    "violet": { "color": "#8747ae", "emissive": "#8039ac" },
+    "bone": { "color": "#ffe0ad", "emissive": "#b19470" },
+    "muscle": { "color": "#b72d52", "emissive": "#842142" },
+    "amber": { "color": "#ff922b", "emissive": "#ff740c" }
+  },
+  "parts": [
+    { "joint": "body", "op": "shell", "tile": "chitin", "w": 1.88, "h": 1.12, "d": 1.88, "x": 0, "y": -0.25, "z": 0 },
+    { "joint": "body", "op": "shell", "tile": "muscle", "w": 0.82, "h": 2.3, "d": 0.82, "x": 0, "y": 0.55, "z": 0 },
+    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0, "y": 0, "z": 0.58, "rx": -0.44 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0, "y": 1.4, "z": 0.31, "rx": 0.13 },
+    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0.502294734, "y": 0, "z": 0.29, "rx": -0.22, "rz": 0.381051178 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0.268467875, "y": 1.4, "z": 0.155, "rx": 0.065, "rz": -0.112583302 },
+    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0.502294734, "y": 0, "z": -0.29, "rx": 0.22, "rz": 0.381051178 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0.268467875, "y": 1.4, "z": -0.155, "rx": -0.065, "rz": -0.112583302 },
+    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0, "y": 0, "z": -0.58, "rx": 0.44, "rz": 0 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0, "y": 1.4, "z": -0.31, "rx": -0.13, "rz": 0 },
+    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": -0.502294734, "y": 0, "z": -0.29, "rx": 0.22, "rz": -0.381051178 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": -0.268467875, "y": 1.4, "z": -0.155, "rx": -0.065, "rz": 0.112583302 },
+    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": -0.502294734, "y": 0, "z": 0.29, "rx": -0.22, "rz": -0.381051178 },
+    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": -0.268467875, "y": 1.4, "z": 0.155, "rx": 0.065, "rz": 0.112583302 },
+    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.48, "h": 1.3, "d": 0.48, "x": 0, "y": 1.51, "z": 0 }
+  ]
+}
