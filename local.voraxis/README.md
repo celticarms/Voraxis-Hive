@@ -1,8 +1,8 @@
-# Voraxis Hive 1.0.11
+# Voraxis Hive 1.0.12
 
 By **celticarms** · [GitHub](https://github.com/celticarms/Voraxis-Hive) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
 
-All ten editable models now animate on the GPU on supported builds, including Skyreavers and both Broodmothers. Swarm sizes, combat stats and campaign timers are unchanged. [See the Eldeth test results](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.11/docs/gpu-animation.md).
+This update fixes the “cannot find compatible wildlife and rendering modules” startup error on Dropnauts build 27545097. The Hive keeps its campaign faction, army roster and wildlife swarms. Models, swarm sizes, combat stats and campaign timers are unchanged.
 
 **Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Share feedback on GitHub](https://github.com/celticarms/Voraxis-Hive/issues/new) or in the [Workshop comments](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106).
 
@@ -11,13 +11,13 @@ All ten editable models now animate on the GPU on supported builds, including Sk
 ## Install or update on Windows
 
 1. Back up your campaign and close Dropnauts. For an update, move your old `local.voraxis` folder out of the mods directory.
-2. Extract `Voraxis-Hive-1.0.11.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
+2. Extract `Voraxis-Hive-1.0.12.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
 3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Select **Reload mods**.
 4. Open a campaign and press **Ctrl+Shift+H** to check your tracker. Beyond Mk III is optional.
 
 Upgrading from 0.7.1 keeps cleared outposts and halves the remaining time on active outpost rebuilds once. A site that had 42 minutes left now has 21 minutes left. The update doubles the remaining time on Spore, Nest and Ark production clocks once to preserve the percentage completed. Arks already in flight keep their original arrival times. To go back to the previous version, restore both the old folder and the backup save you made before updating.
 
-This release targets Dropnauts for Windows `0.1.0+20261219.0438.0bd3b852` (module `C3iwc6_q`). After updating, check **Mods → Run Code** and approve the new files if prompted. Keep only one copy installed. A manual copy takes priority over a Workshop subscription. For co-op, match mod versions, files, load order and script permissions on every machine. Live co-op has not been tested.
+This release targets Dropnauts for Windows `0.1.0+20261220.0734.e231ebc4` (module `6XlmGVVQ`). After updating, check **Mods → Run Code** and approve the new files if prompted. Keep only one copy installed. A manual copy takes priority over a Workshop subscription. For co-op, match mod versions, files, load order and script permissions on every machine. Live co-op has not been tested.
 
 The Hive uses the documented API for factions, rosters, system registration and settings orders. Wildlife, orbital enemies, combat and remote production also rely on game internals outside the supported API. Future game updates can change them. The 1.0.1 update converts older wildlife IDs when you load a save. It keeps health, outpost progress and infestation timers intact.
 

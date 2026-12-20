@@ -1,0 +1,202 @@
+// Run with Node 24 from this directory. Optional arguments are a mod
+// directory, then links, history, fallback or blocked. Use a new Node
+// process per mode. The game registers systems once per page load.
+//
+// A check of mod.json alone missed the break on Steam build 27545097.
+// This test uses that build's own module loader, mod API, live tables,
+// wildlife world and faction hooks. Only the desktop window, graphics,
+// disk access for player profiles and the tactical map are stand-ins.
+// Nothing is written into the game or any campaign.
+import fs from 'node:fs'
+import {registerHooks} from 'node:module'
+import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
+import path from 'node:path'
+const mode=process.argv[3]||'links'
+assert(['links','history','fallback','blocked'].includes(mode))
+const disk=fs.readFileSync('C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
+const assets=JSON.parse(disk.toString('utf8',16,16+disk.readUInt32LE(12))).files.dist.files.assets.files
+const asset=name=>Object.keys(assets).find(key=>key.startsWith(name+'-')&&key.endsWith('.js'))
+const base='app://dropnauts/assets/'
+const boot=asset('boot'),three=asset('three')
+assert.equal(boot,'boot-6XlmGVVQ.js','Recheck the private loader and tables on this build')
+// Node cannot resolve the Electron app scheme. Serve the actual JS from
+// the installed archive in memory. The mod uses normal file URLs below.
+const hooks=registerHooks({
+ resolve(url,context,next){
+  if(url.startsWith(base)||(url.startsWith('./')&&context.parentURL?.startsWith(base))){
+   const full=new URL(url,context.parentURL).href
+   assert(full.startsWith(base))
+   return {url:full,shortCircuit:true}
+  }
+  return next(url,context)
+ },
+ load(url,context,next){
+  if(!url.startsWith(base))return next(url,context)
+  const name=url.slice(base.length).split('?')[0],file=assets[name]
+  assert(file,'missing '+name)
+  const start=8+disk.readUInt32LE(4)+Number(file.offset)
+  const source=disk.toString('utf8',start,start+file.size)
+  return {source,format:'module',shortCircuit:true}
+ }
+})
+const noop=()=>{}
+const element=()=>({
+ style:{},classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},
+ addEventListener(k,f){if(k==='load')queueMicrotask(f)},
+ append:noop,appendChild:noop,setAttribute:noop,querySelectorAll:()=>[],getContext:()=>null
+})
+const doc={
+ getElementsByTagName:()=>[],head:element(),body:element(),documentElement:element(),
+ baseURI:'app://dropnauts/index.html',createElement:element,createElementNS:element,
+ querySelectorAll:()=>mode==='links'?[boot,three].map(f=>({href:base+f})):[],
+ querySelector:()=>null,addEventListener:noop,getElementById:()=>null
+}
+Object.assign(globalThis,{
+ window:globalThis,dispatchEvent:()=>true,document:doc,location:new URL(doc.baseURI),
+ addEventListener:noop,requestAnimationFrame:noop,localStorage:{getItem:()=>null,setItem:noop},
+ matchMedia:()=>({matches:false,addEventListener:noop}),innerWidth:1600,innerHeight:900,devicePixelRatio:1
+})
+performance.getEntriesByType=k=>k==='resource'&&mode==='history'?[boot,three].map(f=>({name:base+f})):[]
+const m=await import(base+boot)
+const T=await import(base+three)
+console.log('loaded',boot,three,Object.keys(m).length,m.zH?.wildDog?.name,m.W2?.corvette?.name)
+
+const root=path.resolve(process.argv[2]||'local.voraxis')
+const mod=JSON.parse(fs.readFileSync(path.join(root,'mod.json'),'utf8'))
+const source=pathToFileURL(root+path.sep).href
+const key=mod.id+':hive',files=[]
+globalThis.fetch=async url=>{
+ assert(url.startsWith(source+'models/')||url===source+'registry.json')
+ const model=JSON.parse(fs.readFileSync(new URL(url),'utf8'))
+ files.push(url)
+ return {ok:true,json:()=>model}
+}
+// Simulate the desktop list for a throwaway session only. Even with a
+// valid manifest the loader must leave scripts alone without permission.
+globalThis.DropnautsMods={list:async()=>({active:[mod.id],
+ mods:[{...mod,_base:source,codeAllowed:mode!=='blocked',files:{registry:true}}]})}
+const oldUpdate=m.hP.prototype.update
+const reports=await m._b()
+
+assert.equal(reports.length,1)
+assert.deepEqual(reports[0].errors,[])
+if(mode==='blocked'){
+ assert.equal(reports[0].codeBlocked,true)
+ assert.equal(reports[0].scriptRan,false)
+ assert.equal(m.hP.prototype.update,oldUpdate)
+ assert(!m.ZJ.FACTIONS?.[key])
+ assert(!m.zH[mod.id+':vxSkitter'])
+ console.log('Code consent respected')
+ hooks.deregister()
+ process.exit(0)
+}
+const {gameBindings}=await import(source+'main.js')
+const core=gameBindings({},m)
+
+
+
+assert.equal(reports[0].scriptRan,true)
+assert.equal(reports[0].counts.registry,1)
+assert.equal(new Set(files).size,11)
+assert(m.ZJ.FACTIONS[key]&&m.ZJ.ROSTERS[key].weights.runner)
+assert.notEqual(m.hP.prototype.update,oldUpdate)
+assert.equal(core.iq({site:{roster:key}}),key)
+assert.equal(core.pT({groundY:()=>17},1,2),17)
+assert.equal(core.pu({difficulty:{foodRate:1.33}},'foodRate'),1.33)
+assert.equal(core.oK.absorb,null)
+assert.equal(core.hiveHud.oK.bars,'auto')
+assert.equal(core.hiveHud.g5({mouse:{x:2,y:2}},3,4),true)
+assert.equal(core.hiveHud.g5({mouse:{x:2,y:2}},50,4),false)
+assert.equal(core.UW[mod.id+':sporeArk'].hp,1700)
+assert.equal(typeof core.retireStaging,'function')
+assert.equal(typeof core.gT,'function')
+assert.equal(typeof core.Rb.at(-1),'function')
+// These checks catch two easy mistakes. The camp record and its map
+// marker have different removal hooks, and the old combat settings key
+// is also used for a HUD preference on one of the previous releases.
+const site={encamp:{kind:'capital'},type:'encampment'}
+core.retireCamp(site,{how:'overrun',at:5})
+assert.equal(site.exCamp.how,'overrun')
+const sys=globalThis.__sys['mod:'+key]
+assert(sys&&!sys.disabled)
+// Two uninhabited worlds let the first Ark find a legal target. Advance
+// the campaign clock without visiting a save or requiring a running game.
+const planet=id=>({id,name:id,sites:[{mode:'mission',id:id+'1'}]})
+const system=id=>({id,name:id,planets:[planet(id)],owner:'lost'})
+const c={factions:{},time:0,systems:[system('A'),system('B')],lanes:[['A','B']],
+ war:{log:[],members:['colonial','frontier'],player:[],rel:{},armies:[],occ:{},flips:0}}
+core.Oa(c)
+assert.equal(c.terrVer,1)
+sys.campaignInit(c)
+sys.campaignLoaded(c)
+sys.campaignUpdate(c,600)
+assert(c.war.members.includes(key))
+assert.equal(Object.values(c.factions[key].brood.worlds)[0].stage,1)
+console.log('Campaign registration and first outbreak passed')
+const space=__sys.get('space')
+c.ship={planet:Object.keys(c.factions[key].brood.worlds)[0],state:'orbit',hull:100}
+assert.equal(sys.canEncounter(c,key,{kind:'raid'}),false)
+c.factions[key].brood.worlds[c.ship.planet].stage=3
+const fight=space.start(c,key,{kind:'raid',landers:3,threat:100})
+assert.deepEqual(fight.foes.map(a=>[a.cls,a.hp]),[[mod.id+':sporeArk',1700]])
+console.log('A raid was blocked at stage one and a single Spore Ark spawned at stage three')
+
+// A standalone mission uses three fixed waves. This exercises the real
+// spawn path without mixing in the campaign's outpost requirements.
+
+const {FaunaWorld}=await import(base+asset('fauna-life'))
+const game={scene:new T.J(),site:{mode:'mission'},L:{},squad:[{alive:true,pos:{x:1,z:3},damage(){}}],time:0,
+ nav:{minX:0,minZ:0,los:()=>true,nearestFree:(x,z)=>[Math.floor(x),Math.floor(z)]}}
+const wild=globalThis.__sys.get('wildlife')
+Object.assign(wild,{W:new FaunaWorld(game),rigs:new Map()})
+sys.siteLoaded(game,null)
+sys.update(game,10)
+const list=wild.W.list
+console.log('First wave',list.length, list[0]?.sp)
+assert.equal(list.length,28)
+sys.update(game,27.5)
+assert.equal(list.length,44)
+console.log('Second wave',list.length)
+
+sys.update(game,35)
+assert.equal(list.length,46)
+assert.deepEqual([...new Set(list.map(a=>a.sp))],['vxSkitter','vxClaw','vxGuard','vxSpine','vxMother','vxSiege'].map(sp=>mod.id+':'+sp))
+assert.equal(wild.rigs.size,10)
+assert.equal(core.e1({side:'hostile',alive:true},{side:'friendly',alive:true},game),true)
+
+// Leave the faction blank. An anonymous army unit must inherit the
+// Hive roster from its site, turn into a creature and fill its pack.
+const patrol={...game,site:{roster:key},units:[],_arrPut:false,
+ spawnEnemy(x,z,ai,role){
+   const u=Object.assign(Object.create(core.hL.prototype),{ai,role,side:'hostile',stepMove:()=>false,stepSep:noop,setPath:noop,pos:new T.V(x,0,z),
+     mesh:new T.J(),ring:new T.J(),hp:100,maxHp:100,body:{},mods:{},yaw:0,lastHit:-10})
+   core.hM[role].setup(u,this)
+   this.units.push(u)
+   return u
+ }}
+const first=patrol.spawnEnemy(2,5,{},'runner')
+first.update(.05,patrol)
+assert.equal(first.faction,key)
+assert.equal(first.hp,10)
+assert.match(core.Rb.at(-1)(first),/data-vx="vxSkitter"/)
+assert.equal(patrol.units.filter(u=>u.role==='runner').length,4)
+assert.equal(new Set(patrol.units.map(u=>u.role)).size,6)
+assert(!sys.disabled)
+assert.deepEqual(reports[0].errors,[])
+
+// Keep the older binding code reachable. A future build that moves only
+// one of the three sentinel objects must not be treated as this version.
+const old={zs:m.zH,hM:m.hP,VK:m.W2,OJ:m.O_,jR:m.jW,oM:m.oS}
+const previous=gameBindings({},old)
+assert.equal(previous.za,m.zH)
+assert.equal(previous.hL,m.hP)
+assert.equal(previous.UW,m.W2)
+assert.equal(previous.oK,m.oS)
+assert.equal(previous.hiveHud,old)
+assert.equal(gameBindings({},{zH:m.zH,hP:m.hP}).za,undefined)
+console.log('All six ground castes in wildlife and army encounters passed',mod.version,mode)
+hooks.deregister()
+// The game schedules background work for the title screen. End this
+// isolated Node process now that every synchronous assertion has passed.
+process.exit(0)

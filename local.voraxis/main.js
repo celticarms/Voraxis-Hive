@@ -359,12 +359,14 @@ export default async function setup(api) {
   // Some builds clear their resource history. Try the known startup
   // files only when we couldn't find the loaded one.
   const [loaded,three]=await Promise.all([
-    boot?import(boot):import(base+'boot-C3iwc6_q.js').catch(()=>import(base+'boot-BvNZvVKJ.js')).catch(()=>import(base+'boot-Ic72MHNm.js')).catch(()=>import(base+'boot-DDGX5QbZ.js')),
+    boot?import(boot):import(base+'boot-6XlmGVVQ.js').catch(()=>import(base+'boot-C3iwc6_q.js')).catch(()=>import(base+'boot-BvNZvVKJ.js')).catch(()=>import(base+'boot-Ic72MHNm.js')).catch(()=>import(base+'boot-DDGX5QbZ.js')),
     import(threeURL||base+'three-DNGhLaq4.js')
   ])
   const core=gameBindings(api,loaded)
-  if(core.za?.wildDog?.temper!=='hostile'||!Object.isExtensible(core.za)||!three.ag||!three.J)
-    throw Error('Voraxis Hive cannot find compatible wildlife and rendering modules')
+  if(core.za?.wildDog?.temper!=='hostile'||!Object.isExtensible(core.za))
+    throw Error('Voraxis Hive cannot register wildlife on this Dropnauts build. Please report the game version and '+(boot?.split('/').pop()||'startup module name if known'))
+  if(!three.ag||!three.J)
+    throw Error('Voraxis Hive cannot find the renderer on this Dropnauts build. Please report the game version.')
 
   // Wildlife and vehicles can finish loading later. Passing functions into
   // install lets each mission look them up when the mod actually needs them.
@@ -379,7 +381,7 @@ export default async function setup(api) {
   difficultyRate=core.pu
   combatRules=core.oK
   await loadCreatureModels(api)
-  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')),core.gT,creatureBars(loaded))
+  install(api,core.za,three,()=>get('wildlife'),g=>get('vehicles')?.targets?.(g,'friendly')||[],campaignLayer(api,core,three,()=>get('space')),core.gT,creatureBars(core.hiveHud))
   installArmy(api,core,three)
   showGalaxyEntry()
 }
@@ -387,16 +389,29 @@ export default async function setup(api) {
 // The game exposes weapons and factions by stable table names. Wildlife,
 // enemy ship classes and combat functions still live in the game's own
 // startup module. Its short export names can move with every build.
-// Check three unrelated shapes before translating the C3iwc6_q names.
-// Return a new view so our translations never change another mod's imports.
+// Match a whole build using wildlife, a soldier and a ship before taking
+// any of its functions. Picking the first available name for each job is
+// risky. On build 27545097 the old soldier class name now holds armour
+// settings. The old health bar settings name also points at a function.
+// Keep the translations here, in a private view of the module. Other
+// mods and the game still see the original exports.
 export function gameBindings(api,m){
-  const current=m.zs?.wildDog && m.hM?.prototype?.update && m.VK?.corvette
-  const hooks=current?{
+  const dec20=m.zH?.wildDog && m.hP?.prototype?.update && m.W2?.corvette
+  const dec19=m.zs?.wildDog && m.hM?.prototype?.update && m.VK?.corvette
+  const hooks=dec20?{
+    za:m.zH,hL:m.hP,hM:m.hQ,pT:m.p$,pu:m.pC,oK:m.oS,gT:m.gX,iq:m.iu,
+    UW:m.W2,Oa:m.O_,O9:m.OU,Rb:m.Se,jP:m.jW,
+    retireCamp:m.Pg,retireStaging:m.Hk,refreshPlanet:m.QN
+  }:dec19?{
     za:m.zs,hL:m.hM,hM:m.hN,pT:m.pV,pu:m.pw,oK:m.oM,gT:m.gU,
     UW:m.VK,Oa:m.OJ,O9:m.OD,Rb:m.RW,jP:m.jR,
     retireCamp:m['O$'],retireStaging:m.H3,refreshPlanet:m.Qw
   }:{}
-  return {...m,...hooks,eT:api.getTable?.('WEAPONS')??m.eT,
+  // The combat code uses oK for shields. The health bar code also uses
+  // oK, but for display preferences. Keep their inputs separate so a
+  // shield hook can never overwrite a player's choice of visible bars.
+  const hiveHud=dec20?{oK:m.oQ,ii:m.il,ig:m.ij,g4:m.g7,g5:m.g8,gY:m.g$}:m
+  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??m.eT,
     jP:api.getTable?.('FACTIONS')??hooks.jP??m.jP}
 }
 
@@ -599,8 +614,8 @@ function quillReach(g,a,target){
 }
 
 // 3. Giving each species its own rules
-// gameBindings maps the current wildlife export (zs) to the name used
-// in older builds. We call it species here. Start with the wild dog's chase and attack rules, then
+// gameBindings finds the game's wildlife table. We call it species
+// here. Start with the wild dog's chase and attack rules, then
 // replace the fields that differ for each creature.
 // Wildlife already caches paths, staggers decisions and follows waypoints.
 // When a large wave arrives together, the game may queue a request instead
@@ -641,7 +656,7 @@ function directChase(a,nav){
 //
 // The HUD callback is documented. The painter, chip (recent damage), hover
 // and palette helpers are private exports of the Windows build above.
-// Read the raw settings here, before gameBindings translates combat keys.
+// gameBindings keeps the original display settings separate from combat.
 // A future build with different exports can still draw a simple strip.
 function creatureBars(raw={}){
   const native=raw.oK?.bars&&raw.ii?.foe&&typeof raw.g4==='function'&&typeof raw.g5==='function'

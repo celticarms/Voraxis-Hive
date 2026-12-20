@@ -1,6 +1,20 @@
-# Voraxis Hive 1.0.11 test notes
+# Voraxis Hive 1.0.12 test notes
 
-The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261219.0438.0bd3b852` with game module `C3iwc6_q`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.11/Voraxis-Hive-1.0.11.zip) contains the manifest, game script, ship registry, field guide, ten JSON models, the editing guide and the Workshop preview. Tests and their input saves stay outside that ZIP.
+The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261220.0734.e231ebc4` with game module `6XlmGVVQ`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.12/Voraxis-Hive-1.0.12.zip) contains the manifest, game script, ship registry, field guide, ten JSON models, the editing guide and the Workshop preview. Tests and their input saves stay outside that ZIP.
+
+## Live compatibility check in 1.0.12
+
+We used a separate Windows profile with an older Veteran save from Voraxis 0.2.2 and Beyond Mk III 0.6.0. The game ran Voraxis 1.0.12 with Beyond Mk III 0.8.3. The six original soldiers and the Korenth I Nest loaded. Ctrl+Shift+H showed six uncleared outposts, 25% food and supply penalties and the 120-minute countdown. Saving to a separate slot and reloading preserved the exact remaining time and all six distinct outpost markers.
+
+After the reload, a separate test script positioned the ship over Korenth I and shortened the ten-minute FOB grace period to three seconds once the timer appeared. We left orbital raids enabled. At night, the garrison spawned a spire and 44 defenders covering all six ground types. Four soldiers were down when we paused. All 14 Hive shader programs checked at that point linked. This was a startup and combat check. It did not measure normal FOB difficulty or run a full liberation.
+
+The 16 released files match the in-game test folder, with Dropnauts mod hash `90c9dd9af996e3b5`. The separate test helper and saves are excluded. Live co-op remains untested.
+
+## Automated compatibility checks in 1.0.12
+
+The [startup regression test](test-voraxis-startup.mjs) runs the installed desktop loader in Node with a simulated window. We reproduced the 1.0.11 error, then verified 1.0.12 with preload links, resource history and the fallback filename. A separate test confirmed that denying script permission prevented registration. The loader checks also exercised a first outbreak, an orbital raid, all three standalone ground waves and faction soldiers.
+
+The model, GPU, redeployment, shield, swarm and 0.7.1 migration suites passed. Six simulated 1.0.11 campaigns retained their full state across two loads. The older campaign and orbital combat suites extract private functions by their previous names. Their historical results below apply to the builds they tested.
 
 ## GPU animation and upgrades in 1.0.11
 
@@ -39,7 +53,7 @@ We also loaded six simulated 1.0.1 campaign snapshots twice using the packaged 1
 ## Modding guide checks
 
 - The folder and manifest share the ID `local.voraxis`. The faction and roster use `patchTable`. The game prefixes the registered system and the host order. The registry, enemy ship, wildlife and outpost data use the mod namespace. Older site IDs stay unchanged because the game uses them in transport and extraction commands.
-- The Hive uses private game internals for wildlife, orbital opponents, combat, inspection and remote production. Those features sit outside the supported script API. Recheck them after a game update. The tested Windows depot was `9155061122762213747`, shared by builds 27524100 and 27524252.
+- The Hive uses private game internals for wildlife, orbital opponents, combat, inspection and remote production. Those features sit outside the supported script API. Recheck them after a game update. For 1.0.11, the tested Windows depot was `9155061122762213747`, shared by builds 27524100 and 27524252.
 - Host and guest must match versions, files, order and code consent. A live multiplayer session was not tested.
 
 ## Earlier 1.0.0 playtests
@@ -61,7 +75,7 @@ Use the [commands in the README](README.md#compatibility-and-tests). The tests r
 | [Orbital combat](test-ark-combat.mjs) | Game spawn, steering, fire and damage functions against a stationary target. A lone Ark spawned with 1,700 hull, fired three guns and retreated below 425 HP. This is an isolated combat check. Player weapons are stubbed. The test also loads the bundled renderer and checks the animated 72-part model. |
 | [Pod redeployment](test-voraxis-redeploy.mjs) | Cancellation, launch, old saves, longer injuries and the four affected soldiers from an Eldeth checkpoint. The live race was tested through campaign hooks. |
 | [GPU animation](test-voraxis-gpu.mjs) | All ten models, both Broodmother forms, drones, army units, hidden slots, pose comparisons and the CPU fallback. [Offscreen checks](docs/gpu-animation.md) cover linking and joint transforms. |
-| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1 and 1.0.11 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
+| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1 and 1.0.12 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
 
 In an earlier campaign simulation with 39 planets and no interceptions, eight planets were infected at 32 campaign hours and 24 at 96 hours. Results depend on the galaxy, eligible targets and player actions.
 
