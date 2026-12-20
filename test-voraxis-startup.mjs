@@ -1,9 +1,9 @@
 // Run with Node 24 from this directory. Optional arguments are a mod
-// directory, then links, history, fallback or blocked. Use a new Node
+// directory, then links, history, fallback, no-timing or blocked. Use a new Node
 // process per mode. The game registers systems once per page load.
 //
 // A check of mod.json alone missed the break on Steam build 27545097.
-// This test uses that build's own module loader, mod API, live tables,
+// This test uses the installed game's module loader, mod API, live tables,
 // wildlife world and faction hooks. Only the desktop window, graphics,
 // disk access for player profiles and the tactical map are stand-ins.
 // Nothing is written into the game or any campaign.
@@ -13,13 +13,13 @@ import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import path from 'node:path'
 const mode=process.argv[3]||'links'
-assert(['links','history','fallback','blocked'].includes(mode))
+assert(['links','history','fallback','no-timing','blocked'].includes(mode))
 const disk=fs.readFileSync('C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
 const assets=JSON.parse(disk.toString('utf8',16,16+disk.readUInt32LE(12))).files.dist.files.assets.files
 const asset=name=>Object.keys(assets).find(key=>key.startsWith(name+'-')&&key.endsWith('.js'))
 const base='app://dropnauts/assets/'
 const boot=asset('boot'),three=asset('three')
-assert.equal(boot,'boot-6XlmGVVQ.js','Recheck the private loader and tables on this build')
+assert.equal(boot,'boot-Bz8EROwG.js','Recheck the private loader and tables on this build')
 // Node cannot resolve the Electron app scheme. Serve the actual JS from
 // the installed archive in memory. The mod uses normal file URLs below.
 const hooks=registerHooks({
@@ -57,7 +57,10 @@ Object.assign(globalThis,{
  addEventListener:noop,requestAnimationFrame:noop,localStorage:{getItem:()=>null,setItem:noop},
  matchMedia:()=>({matches:false,addEventListener:noop}),innerWidth:1600,innerHeight:900,devicePixelRatio:1
 })
-performance.getEntriesByType=k=>k==='resource'&&mode==='history'?[boot,three].map(f=>({name:base+f})):[]
+// Empty resource history and a missing timing API are different cases.
+// Both should load the same wildlife table without any extra permissions.
+performance.getEntriesByType=mode==='no-timing'?undefined:
+  k=>k==='resource'&&mode==='history'?[boot,three].map(f=>({name:base+f})):[]
 const m=await import(base+boot)
 const T=await import(base+three)
 console.log('loaded',boot,three,Object.keys(m).length,m.zH?.wildDog?.name,m.W2?.corvette?.name)

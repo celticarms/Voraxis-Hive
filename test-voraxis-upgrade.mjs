@@ -1,6 +1,8 @@
 // Run "node test-voraxis-upgrade.mjs" from a checkout with the v0.7.1 tag.
 // To compare two extracted releases, pass the old and new local.voraxis
-// folders as arguments. No game installation or personal save is needed.
+// folders as arguments. Start from 0.7.1 to check the timer conversion,
+// or from 1.0.12 or 1.0.13 to check that modern saves stay unchanged.
+// No game installation or personal save is needed.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
@@ -18,7 +20,7 @@ async function load(dir) {
   return {campaignLayer, version}
 }
 const old = await load(oldDir), next = await load(newDir)
-assert.equal(old.version, '0.7.1')
+assert(['0.7.1', '1.0.12', '1.0.13'].includes(old.version))
 assert.notEqual(next.version, old.version)
 const key = 'local.voraxis:hive'
 const brood = c => c.factions[key].brood
@@ -68,6 +70,27 @@ function reload(snapshot) {
   assert.equal(c.war.rel['colonial|' + key].truce, 0)
   return {c, layer}
 }
+
+// Modern campaigns already use the new timers and outpost identifiers.
+// Run the old and new versions side by side through the same campaign.
+// Reload twice at every boundary so a repeated timer conversion, a new
+// target roll or an extra outpost would change the serialized save.
+if (old.version !== '0.7.1') {
+  const original = start()
+  let current = reload(original)
+  for (const seconds of [13, 587, 3600, 7200, 14399, 1, 1199, 1]) {
+    step(before, original, seconds)
+    step(current.layer, current.c, seconds)
+    assert.deepEqual(save(current.c), save(original))
+    current = reload(reload(current.c).c)
+    assert.deepEqual(save(current.c), save(original))
+  }
+  assert.equal(brood(current.c).worlds.A.stage, 3)
+  assert.equal(brood(current.c).worlds.B.stage, 1)
+  console.log('Matching saves through two Ark arrivals and repeated reloads', old.version, '->', next.version)
+  process.exit(0)
+}
+
 function upgrade(snapshot) {
   // Compare the entire serialized campaign, including site IDs, ownership,
   // kill credit and infection deadlines. Spreading now takes twice as long,

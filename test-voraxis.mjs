@@ -26,6 +26,8 @@ const wildlife=s.match(/([\w$]+)=\{wildDog:/)?.[1]
 const wildlifeKey=fauna.match(/[{,]([\w$]+) as K[,}]/)?.[1]
 assert(wildlife&&['zs','zH'].includes(wildlifeKey),'Recheck wildlife imports for this build')
 assert(s.includes(wildlife+' as '+wildlifeKey+',')&&s.includes('window.__sys[e.name]=e'))
+// These test-only aliases follow the December 20 evening build (27554675).
+// The game's exported wildlife table kept its name while local functions moved.
 const dec20=wildlifeKey==='zH'
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
 const webgl={renderer:{isWebGLRenderer:true,capabilities:{isWebGL2:true}}}
@@ -411,7 +413,7 @@ console.log('Passed wave, restore, aura, shooting, vehicle, charge, brood and mo
 
 import {campaignLayer,warnHive,overrunBases} from './local.voraxis/main.js'
 const tokens=dec20
- ? ['Zbr as a19','fd as O_','le as jW','flipWorld:w9','joinWar:qZe','flipSystem:NH','worldHolder:jZe','wardHeld:Ci','Kao as gX']
+ ? ['s2r as a19','fd as O_','le as jW','flipWorld:w9','joinWar:qZe','flipSystem:NH','worldHolder:jZe','wardHeld:Ci','Yao as gX']
  : ['Ghr as a0Q','Dd as OJ','ce as jR','flipWorld:vB','joinWar:gYe','flipSystem:oH','worldHolder:pYe','wardHeld:Il','jeo as gU']
 for(const token of tokens)assert(s.includes(token),token)
 assert(source('live-tables').includes(dec20?'jW as Ee':'jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
@@ -446,9 +448,9 @@ function bindings(scope,names){
  return result
 }
 const diplomacy=bindings(ctx,{
- ce:'le',Lre:'Lie',bp:'Mh',Fa:'Ga',Il:'Ci',pYe:'jZe',Ed:'Wd',Sae:'vre',U$o:'cLo',
- Dl:'al',Og:'Hg',qc:'sc',h:'p',xe:'ve',_Ao:'VLo',Id:'Kd',fl:'vi',
- Uf:'qf',IKn:'fXn',$p:'Lh',mO:'jO',TH:'rB',nAo:'OLo',EKn:'lXn',YN:'SP',Pu:'Vu',jn:'Fn'
+ ce:'le',Lre:'Lie',bp:'Mh',Fa:'Ga',Il:'Ci',pYe:'jZe',Ed:'Wd',Sae:'vre',U$o:'uLo',
+ Dl:'al',Og:'Hg',qc:'oc',h:'p',xe:'ve',_Ao:'ZLo',Id:'Kd',fl:'vi',
+ Uf:'qf',IKn:'mXn',$p:'Lh',mO:'jO',TH:'rB',nAo:'ELo',EKn:'uXn',YN:'SP',Pu:'Vu',jn:'Fn'
 })
 const warFns=dec20?['hv','WZe','KZe','qZe','fd','w9','NH']:['sv','hYe','yYe','gYe','Dd','vB','oH']
 vm.runInNewContext(warFns.map(fn).join('\n'),diplomacy)
@@ -612,10 +614,10 @@ const hives=()=>c.factions[key].brood.worlds
  const sim={de:T.V,ft:T.J,Beo:null,Tt:{},Ds:()=>0,$t:()=>new T.J(),ln:{hSmg:{burst:3}},
    i8t:{raiderQuad:{weapon:'hSmg'}},xe:()=>{},wDn:()=>true,
    fi:(hook,...args)=>sys[hook](...args)||[]}
- const drone=bindings(sim,{de:'de',ft:'gt',Beo:'Gao',Tt:'$t',Ds:'Us',$t:'Ot',ln:'cn',
-   i8t:'wzt',xe:'ve',wDn:'pBn',fi:'wi'})
+ const drone=bindings(sim,{de:'de',ft:'gt',Beo:'Kao',Tt:'$t',Ds:'Us',$t:'Ot',ln:'cn',
+   i8t:'_zt',xe:'ve',wDn:'gBn',fi:'wi'})
  const [seq,unit,mesh,launch,intercept,impact]=dec20
-   ? ['Wao','jao','Gao','Kao','C8','_Ye']:['Feo','Heo','Beo','jeo','h8','$Ke']
+   ? ['Gao','qao','Kao','Yao','C8','_Ye']:['Feo','Heo','Beo','jeo','h8','$Ke']
  const spawn=vm.runInNewContext('let '+seq+'=1;'+s.slice(s.indexOf('class '+unit+'{'),s.indexOf('const '+mesh+'=new'))+
    fn(launch)+fn(intercept)+fn(impact)+';'+launch,drone)
  install(api,species,T,()=>wild,()=>[],layer,spawn)
@@ -886,12 +888,12 @@ const hives=()=>c.factions[key].brood.worlds
  const methods=s.slice(s.indexOf('get foodRate(){return '),s.indexOf('updateFoodPile(t=!1)'))
  const ration=s.slice(s.indexOf('updateRations(t){'),s.indexOf('updateColony(t){'))
  const [baseType,crops,stockOf,stepSite,hold,foodChange]=dec20
-   ? ['fK','nin','NZe','UZn','DEo','ZAt']:['Oq','ion','lYe','aKn','c$o','hAt']
+   ? ['fK','ain','NZe','NZn','PEo','XAt']:['Oq','ion','lYe','aKn','c$o','hAt']
  const table=s.match(/=({camp:[^}]+,farmField:[^}]+})/)[1]
  const helpers={jL:()=>1,K$:()=>1,Yl:()=>1,Oge:()=>1,Qa:{},lr:r=>r.def.food,
    qwo:()=>false,hxn:()=>0,jbn:.5,K8:e=>e.hold??={t:0},nFn:()=>22,nOt:()=>0,Fb:()=>648}
- const engine=bindings(helpers,{jL:'gC',K$:'xA',Yl:'cc',Oge:'Uye',Qa:'ja',lr:'hr',qwo:'dwo',
-   hxn:'$6n',jbn:'t5n',K8:'dT',nFn:'MFn',nOt:'hRt',Fb:'Zb'})
+ const engine=bindings(helpers,{jL:'gC',K$:'xA',Yl:'cc',Oge:'Uye',Qa:'ja',lr:'hr',qwo:'fwo',
+   hxn:'R6n',jbn:'o5n',K8:'dT',nFn:'zFn',nOt:'mRt',Fb:'Zb'})
  const {Base,run}=vm.runInNewContext(`
   const ${crops}=${table}
   class ${baseType}{${methods} ${ration} get prodBonus(){return 2}}
@@ -924,7 +926,7 @@ const hives=()=>c.factions[key].brood.worlds
    sys.siteLoaded(active,null)
    vm.runInNewContext(fn(foodChange),engine)
    const [shipStock,freeSpace,addCargo,deliver]=dec20
-     ? ['Oss','a4e','Rss','Ove']:['XJn','QJn','PMe','_5e']
+     ? ['Lss','a4e','Css','Ove']:['XJn','QJn','PMe','_5e']
    const land=vm.runInNewContext([fn(shipStock),fn(freeSpace),fn(addCargo),fn(deliver),
      `(g,t,n)=>{${shipStock}(g.campaign,"food",-n);return ${deliver}(g,t,{food:n})}`].join('\n'),
      bindings({$B:()=>['food'],nT:(m,k)=>m[k],bM:Math.floor,Fb:()=>648,
@@ -947,7 +949,7 @@ const hives=()=>c.factions[key].brood.worlds
    // production so the governor cannot spend the result on construction.
    // Include the site's scheduling loop. It decides which settlements
    // have a live FOB, which are skipped, and when rates must be restored.
-   const offsite=fn(dec20?'YEo':'v$o').split('if(e.occupied||(u&&!u.liveN')[0]
+   const offsite=fn(dec20?'XEo':'v$o').split('if(e.occupied||(u&&!u.liveN')[0]
    assert(offsite.endsWith(';'))
    let rates,failDuringProduction=false
    function production(){
@@ -958,19 +960,19 @@ const hives=()=>c.factions[key].brood.worlds
    // skipSite has already been checked for the last site in the galaxy.
    // Keep both branches of the game's scheduler and its frame budget.
    const scheduler=dec20?
-     s.slice(s.indexOf('const w$e=new WeakMap;let FEo='),s.indexOf(',RZn=new WeakMap,EZn='))+
-     ';'+s.slice(s.indexOf('const $lt=e=>bre.BASE'),s.indexOf('function GEo(')):
+     s.slice(s.indexOf('const w$e=new WeakMap;let BEo='),s.indexOf(',CZn=new WeakMap,UZn='))+
+     ';'+s.slice(s.indexOf('const $lt=e=>bre.BASE'),s.indexOf('function KEo(')):
      s.slice(s.indexOf('const JTe=new WeakMap;let f$o='),s.indexOf(',tKn=new WeakMap,nKn='))+
      ';'+s.slice(s.indexOf('const Frt=e=>kae.BASE'),s.indexOf('function y$o('))
-   const simulate=vm.runInNewContext([scheduler,fn(stepSite),fn(dec20?'kLt':'aRt'),
-     offsite+'t.stock=S}',dec20?'WEo':'m$o'].join(';'),bindings({
+   const simulate=vm.runInNewContext([scheduler,fn(stepSite),fn(dec20?'xLt':'aRt'),
+     offsite+'t.stock=S}',dec20?'GEo':'m$o'].join(';'),bindings({
      bo:()=>true,B7t:()=>false,rKn:(campaign,sys,p)=>({campaign,p}),ul:e=>e.colony,E8:()=>0,
      hY:()=>null,Sp:()=>1,Oge:()=>1,Hwo:()=>null,_$o:()=>({}),Ywo:production,
      jL:()=>1,j5:()=>({prod:1}),kP:()=>1,Yl:()=>1,K$:()=>1,jce:()=>({supply:1}),
      Do:()=>null,JO:()=>false,n1:()=>{},hxn:i=>i.herd.n,nFn:()=>0,hAt:engine[foodChange],Fb:helpers.Fb},
-     {bo:'ho',B7t:'nLt',rKn:'IZn',ul:'Tl',E8:'b6',hY:'awo',Sp:'Oh',Oge:'Uye',Hwo:'ZY',_$o:'VEo',
-      Ywo:'pwo',jL:'gC',j5:'tv',kP:'KP',Yl:'cc',K$:'xA',jce:'Kde',Do:'Ys',JO:'T7',n1:'p1',hxn:'$6n',
-      nFn:'MFn',hAt:'ZAt',Fb:'Zb'}))
+     {bo:'ho',B7t:'sLt',rKn:'PZn',ul:'Tl',E8:'b6',hY:'iwo',Sp:'Oh',Oge:'Uye',Hwo:'ZY',_$o:'ZEo',
+      Ywo:'mwo',jL:'gC',j5:'tv',kP:'KP',Yl:'cc',K$:'xA',jce:'Kde',Do:'Ys',JO:'T7',n1:'p1',hxn:'R6n',
+      nFn:'zFn',hAt:'XAt',Fb:'Zb'}))
    const make=id=>({id,mode:'outpost',outpost:{stock:100,baseRate:4},colony:{food:50,pop:5,herd:{n:2}}})
    const remote=make('distant'),live=make('here'),skip=make('skipped'),normal=make('healthy')
    const original=globalThis.__director
@@ -1781,8 +1783,8 @@ assert(logs.some(l=>l.includes('last hive')))
 Object.assign(ctx,{Uf:()=>({minWar:480,peaceK:1,maxWars:2}),IKn:()=>({}),
  $p:(c,k)=>c.war.armies.filter(a=>a.key===k),mO:()=>assert.fail('truce attempted'),
  TH:()=>null,nAo:(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),EKn:{},YN:()=>1,Pu:()=>0,jn:()=>false})
-vm.runInNewContext([fn(dec20?'hCo':'DAo'),fn(dec20?'T8a':'lxa')].join('\n'),diplomacy)
-if(dec20)Object.assign(ctx,{DAo:diplomacy.hCo,lxa:diplomacy.T8a})
+vm.runInNewContext([fn(dec20?'gCo':'DAo'),fn(dec20?'E8a':'lxa')].join('\n'),diplomacy)
+if(dec20)Object.assign(ctx,{DAo:diplomacy.gCo,lxa:diplomacy.E8a})
 const nox='noxian',pair=key+'|'+nox
 const neutralDeal={kind:'peace',a:'colonial',b:'frontier'}
 const sim={systems:[system(planet('NX'),nox),system(planet('VX'))],time:0,
@@ -1845,8 +1847,8 @@ if(process.argv[3]){
  assert(!clone.systems.some(s=>s.planets.some(p=>p.start&&clone.factions[key].brood.worlds[p.id])))
  // Run the installed missing-mod cleanup on a disposable campaign only.
  // Restored system ownership does not imply that added sites vanished.
- const remove=dec20?'vfs':'Ols'
- const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf(dec20?'wfs={WEAPONS:':'$ls={WEAPONS:'),s.indexOf('function '+remove+'(e,t,n,s={})'))+
+ const remove=dec20?'xfs':'Ols'
+ const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf(dec20?'vfs={WEAPONS:':'$ls={WEAPONS:'),s.indexOf('function '+remove+'(e,t,n,s={})'))+
    fn(remove)+';'+remove)
  const stripped=JSON.parse(JSON.stringify(c))
  const removed=cleanup(stripped,null,['local.deeprefit'])
@@ -1945,7 +1947,7 @@ const base='app://dropnauts/assets/'
 globalThis.__testThree=T
 globalThis.__testWar=campaignWar
 const startupExports=dec20
- ? ['nc as hP','Ra as hQ','Us as p$','Tx as iu','Db as e1','hn as W2','es as oS','cc as pC','BB as OU','lta as Se']
+ ? ['sc as hP','Ra as hQ','Us as p$','Tx as iu','Db as e1','hn as W2','es as oS','cc as pC','BB as OU','dta as Se']
  : ['Wl as hM','Aa as hN','Ds as pV','JA as iq','$b as e1','fn as VK','Qn as oM','Yl as pw','lB as OD','kYo as RW']
 for(const token of startupExports)assert(s.includes(token+','),token)
 const requested=[]

@@ -1,16 +1,14 @@
-# Voraxis Hive 1.0.13
+# Voraxis Hive 1.0.14
 
 By **celticarms** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
 
-## New models and smoother swarm arrivals
+## Startup fix for Dropnauts build 27554675
 
-The creatures, Hive structures and Spore Ark have new full-detail models. Skitterlings still arrive together, but they spread out their first path requests on clear ground. This reduces the hitch when a swarm appears. Large battles can still cause frame drops. Swarm counts, combat stats and campaign timers are unchanged.
+Voraxis now finds the updated game files even when Dropnauts provides no list of loaded modules. This fixes a startup error that could disable the Hive for the session. Models, balance, campaign timers and the save format are unchanged.
 
-In three paired Ironclad tests with the same full-detail models and 760 Skitterlings, the original routing produced eight frames over 50 ms. The updated routing produced none in those short opening samples. During a full nine-wave defense with powered turrets, resupply, air support and orbital fire, the heaviest swarms still dropped to about 35 FPS on the test machine. The remaining cause is unresolved.
+Back up your campaign and custom models before installing the [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.14/Voraxis-Hive-1.0.14.zip) or updating through Steam. Check **Mods → Run Code** and select **Reload mods**. Make sure everyone in co-op has the same version and files. A manual copy takes priority over Workshop.
 
-**Updating** — Back up your campaign and custom models. Use either the Workshop subscription or the [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.13/Voraxis-Hive-1.0.13.zip). A manual copy takes priority over Workshop updates. In **Mods**, approve **Run Code** for the updated files and click **Reload mods**. Check that the Hive is active before opening a campaign. If the game asks to remove Hive content, cancel and check the installed version.
-
-[Eldeth test results and limitations](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.13/TESTING.md) · [Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.13/local.voraxis/README.md) · [Full roster](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.13/docs/creatures.png)
+[Compatibility checks](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.14/TESTING.md) · [Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.14/local.voraxis/README.md) · [Model gallery](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.14/docs/creatures.png)
 
 **Balance passes are ongoing.** Please include your game build, difficulty and infestation stage when you [send feedback](https://github.com/celticarms/Voraxis-Hive/issues/new). Live co-op remains untested. Beyond Mk III is optional and distributed separately.
 

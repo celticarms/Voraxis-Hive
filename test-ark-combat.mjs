@@ -38,7 +38,24 @@ const noop = () => {}
 // The December 20 build renamed the ship table and the functions around
 // it. Keep the same native AI, projectile range check and retreat logic
 // in every branch. Count the game's tracer events to observe shots.
-const game = dec20 ? vm.runInNewContext([
+// Build 27554675 kept the same exported ship table but moved the local
+// battle functions. Check the filename before choosing the old sections.
+// Keep the native hit test and count tracers at the visual effect boundary.
+const game = boot === 'boot-Bz8EROwG.js' ? vm.runInNewContext([
+  'const ' + section('hn={skiff:', ';He("space.class"'),
+  'const ' + section('zbe=(e,t,n)=>', 'function Jss('),
+  section('const ojo=Math.PI*2', 'function xjo('),
+  'const ' + section('JXe=15,_Ut=', 'function Lce('),
+  section('function zre(', 'function jjo('),
+  section('function MUt(', 'function Yjo('),
+  section('function c4e(', 'const aGo={'),
+  '({ships:hn, start:Bjo, tick:Wjo, damage:c4e, preferred:Zss})'
+].join(';\n'), {
+  le:ce, uos:null, p:String, pe:() => 42, eJe:() => 0,
+  Lce:() => ({x0:-100,x1:100,hw:50}),
+  Yjo:noop, Zjo:noop, eGo:noop, xjo:noop, aGo:{}, fos:noop,
+  Kjo:() => {shots++}
+}) : dec20 ? vm.runInNewContext([
   'const ' + section('hn={skiff:', ';He("space.class"'),
   'const ' + section('zbe=(e,t,n)=>', 'function Yss('),
   section('const njo=Math.PI*2', 'function gjo('),

@@ -345,21 +345,38 @@ const active=u=>u?.alive && u.pos && !u.dead && !u.extracted && !u.boarded &&
   !u.indoors && !u.transit && !u.away && !u.civTraffic
 
 // 2. Loading the mod and showing it in Galaxy Options
+// Dropnauts puts a different hash in its startup filename on each build.
+// When the page tells us which file it loaded, reuse that exact module.
+// This matters because the wildlife table we extend must be the same
+// object the game reads later when a creature spawns.
+async function loadBoot(base,boot){
+  if(boot)return import(boot)
+
+  // A cached page can have neither preload links nor resource history.
+  // Only then try the Windows builds we have tested, newest first. Keep
+  // the older names for players who have not received the update yet.
+  // Finding a file is only the first step. setup still checks the game
+  // functions before registering creatures or changing combat behaviour.
+  const builds=['Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
+  for(const hash of builds){
+    try{return await import(base+'boot-'+hash+'.js')}
+    catch{ /* A normal installation contains only one of these files. */ }
+  }
+  throw Error('Voraxis Hive could not locate the Dropnauts startup module. Please report your game build and this message.')
+}
+
 // Dropnauts calls this function once with the modding tools in api.
-// The game changes file names on updates. Preload links and the resource
-// history tell us which modules the game is already using.
 export default async function setup(api) {
   const base=new URL('./assets/',document.baseURI).href
+  const resources=globalThis.performance?.getEntriesByType?.('resource')??[]
   const files=[...document.querySelectorAll('link[rel="modulepreload"],script[type="module"][src]')]
-    .map(el=>el.href||el.src).concat(performance.getEntriesByType('resource').map(r=>r.name))
+    .map(el=>el.href||el.src).concat(resources.map(r=>r.name))
   const find=pattern=>files.find(url=>url?.startsWith(base)&&pattern.test(url))
   const boot=find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
   const threeURL=find(/\/three-[\w-]+\.js(?:\?.*)?$/)
 
-  // Some builds clear their resource history. Try the known startup
-  // files only when we couldn't find the loaded one.
   const [loaded,three]=await Promise.all([
-    boot?import(boot):import(base+'boot-6XlmGVVQ.js').catch(()=>import(base+'boot-C3iwc6_q.js')).catch(()=>import(base+'boot-BvNZvVKJ.js')).catch(()=>import(base+'boot-Ic72MHNm.js')).catch(()=>import(base+'boot-DDGX5QbZ.js')),
+    loadBoot(base,boot),
     import(threeURL||base+'three-DNGhLaq4.js')
   ])
   const core=gameBindings(api,loaded)
