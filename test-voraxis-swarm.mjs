@@ -4,8 +4,8 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const script=readFileSync(new URL('./local.voraxis/main.js',import.meta.url),'utf8')
-const {creatureBars,directChase}=await import('data:text/javascript;base64,'+
-  Buffer.from(script+'\nexport {creatureBars,directChase}').toString('base64'))
+const {creatureBars,directChase,paceScout}=await import('data:text/javascript;base64,'+
+  Buffer.from(script+'\nexport {creatureBars,directChase,paceScout}').toString('base64'))
 
 const settings={bars:'auto'}
 const calls=[]
@@ -100,3 +100,58 @@ for(const change of [
   assert.deepEqual(b,before)
 }
 console.log('Independent waypoints, blocked and costly routes, stale requests and moving targets passed')
+
+// A burst of 760 animals arriving on the same update must spread its
+// route searches, while leaving the native first decision unchanged.
+const fresh=()=>({state:'graze',pos:{x:1.5,z:4},path:null,repath:0,think:.15,_pq:null,_pl:false})
+const squad=[{pos:{x:48,z:10}},{pos:{x:-28,z:4}}]
+const sample=()=>{
+  const times=[]
+  for(let i=0;i<760;i++){
+    const a=fresh()
+    paceScout(a,nav,squad,i)
+    assert.deepEqual(a,{...fresh(),repath:a.repath})
+    assert(a.repath>0&&a.repath<=4/3)
+    times.push(a.repath)
+  }
+  return times
+}
+const times=sample()
+assert.deepEqual(times,sample())
+assert.equal(new Set(times).size,32)
+for(const time of new Set(times))assert(times.filter(t=>t===time).length<=24)
+let nearest=false
+const samePane={...pane,walkable:(start,end)=>{nearest=end.x<start.x&&end.z===start.z;return true}}
+paceScout(fresh(),{paneAt:()=>samePane},squad,0)
+assert(nearest)
+const blocked={...pane,walkable:()=>false},costly={...pane,fcSeg:()=>1}
+for(const n of [{},{paneAt:x=>x>0?pane:blocked},{paneAt:()=>blocked},{paneAt:()=>costly}]){
+  const a=fresh()
+  paceScout(a,n,squad,0)
+  assert.deepEqual(a,fresh())
+}
+for(const overrides of [{state:'leave'},{repath:1},{_pq:{}},{_pl:true},{path:[{}]},{_pl:undefined}]){
+  const a={...fresh(),...overrides}
+  paceScout(a,nav,squad,0)
+  assert.deepEqual(a,{...fresh(),...overrides})
+}
+// The direct route check comes before a scheduled search on clear
+// ground. Keep the game in charge of a new target or a collision.
+const due=()=>({...chase(),_pq:null,_pl:false,id:103,think:.14,repath:.02})
+const runner=due()
+assert(directChase(runner,nav,1/30))
+assert.deepEqual(runner.path,[{x:18.5,z:-1.5}])
+assert(runner.repath>=1.22&&runner.repath<=1.82)
+assert.equal(runner._pq,null)
+assert(!directChase(runner,nav,1/30))
+for(const overrides of [{think:.01},{repath:0},{_pl:true},{_pq:undefined},{id:undefined},{repath:.25}]){
+  const a={...due(),...overrides}
+  assert(!directChase(a,nav,1/30))
+  assert.deepEqual(a,{...due(),...overrides})
+}
+for(const surface of [blocked,costly]){
+  const a=due()
+  assert(!directChase(a,{paneAt:()=>surface},1/30))
+  assert.deepEqual(a,due())
+}
+console.log('760 simultaneous scouts, deterministic search spread, immediate decisions and guarded chase refresh passed')

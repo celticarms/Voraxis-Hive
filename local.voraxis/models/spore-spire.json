@@ -2,27 +2,63 @@
   "id": "local.voraxis:vxSporePod",
   "name": "Spore Spire",
   "tiles": {
-    "chitin": { "color": "#321d49", "emissive": "#351953" },
-    "violet": { "color": "#8747ae", "emissive": "#8039ac" },
-    "bone": { "color": "#ffe0ad", "emissive": "#b19470" },
-    "muscle": { "color": "#b72d52", "emissive": "#842142" },
-    "amber": { "color": "#ff922b", "emissive": "#ff740c" }
+    "void": {
+      "color": "#170f29",
+      "emissive": "#080510"
+    },
+    "blood": {
+      "color": "#962348",
+      "emissive": "#390a21"
+    },
+    "acid": {
+      "color": "#c5fa55",
+      "emissive": "#74de11"
+    },
+    "violet": {
+      "color": "#8241ae",
+      "emissive": "#391258"
+    },
+    "indigo": {
+      "color": "#4c286e",
+      "emissive": "#220838"
+    },
+    "chitin": {
+      "color": "#302047",
+      "emissive": "#190b26"
+    },
+    "bone": {
+      "color": "#f6d6ae",
+      "emissive": "#4f301c"
+    },
+    "sinew": {
+      "color": "#ea445f",
+      "emissive": "#af0921"
+    }
   },
   "parts": [
-    { "joint": "body", "op": "shell", "tile": "chitin", "w": 1.88, "h": 1.12, "d": 1.88, "x": 0, "y": -0.25, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "muscle", "w": 0.82, "h": 2.3, "d": 0.82, "x": 0, "y": 0.55, "z": 0 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0, "y": 0, "z": 0.58, "rx": -0.44 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.68, "h": 0.88, "d": 0.68, "x": 0, "y": 1.03, "z": 0.43 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0.502294734, "y": 0, "z": 0.29, "rx": -0.22, "rz": 0.381051178 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.68, "h": 0.88, "d": 0.68, "x": 0.372390924, "y": 1.03, "z": 0.215 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0.502294734, "y": 0, "z": -0.29, "rx": 0.22, "rz": 0.381051178 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.68, "h": 0.88, "d": 0.68, "x": 0.372390924, "y": 1.03, "z": -0.215 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0, "y": 0, "z": -0.58, "rx": 0.44, "rz": 0 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.68, "h": 0.88, "d": 0.68, "x": 0, "y": 1.03, "z": -0.43 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": -0.502294734, "y": 0, "z": -0.29, "rx": 0.22, "rz": -0.381051178 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.68, "h": 0.88, "d": 0.68, "x": -0.372390924, "y": 1.03, "z": -0.215 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": -0.502294734, "y": 0, "z": 0.29, "rx": -0.22, "rz": -0.381051178 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.68, "h": 0.88, "d": 0.68, "x": -0.372390924, "y": 1.03, "z": 0.215 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.48, "h": 1.3, "d": 0.48, "x": 0, "y": 1.51, "z": 0 }
+    {"joint":"body","tile":"void","op":"shell","w":1.88,"h":1.173,"d":1.88,"y":-0.298},
+    {"joint":"body","tile":"blood","op":"shell","w":0.881,"h":2.248,"d":0.881,"y":0.521},
+    {"joint":"body","tile":"acid","op":"shell","w":0.765,"h":1.097,"d":0.765,"y":1.518},
+    {"joint":"body","tile":"acid","op":"shell","w":0.832,"h":1.008,"d":0.823,"x":0.10943,"y":1.036,"z":0.46736,"ry":-1.3408,"rz":-0.204},
+    {"joint":"body","tile":"violet","op":"cone","r":0.284,"h":1.15232,"depthRadius":0.291,"seg":5,"x":0.27128,"y":-0.2375,"z":0.66895,"rx":2.57077,"rz":-0.32457},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.25,"h":0.83469,"depthRadius":0.251,"seg":4,"x":0.63556,"y":-0.2275,"z":0.07928,"rx":-3.06162,"rz":-0.78765},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.314,"h":1.37634,"depthRadius":0.303,"seg":5,"x":0.13382,"y":0.376,"z":0.57154,"rx":0.32643,"rz":-0.07494},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.228,"h":0.8042,"depthRadius":0.259,"seg":5,"x":0.22835,"y":0.9345,"z":0.79945,"rx":0.51624,"rz":-0.21693},
+    {"joint":"body","tile":"bone","op":"cone","r":0.091,"h":0.71042,"depthRadius":0.096,"seg":5,"x":0.21384,"y":1.3475,"z":0.74735,"rx":-0.30539,"rz":0.04018},
+    {"joint":"body","tile":"sinew","op":"cone","r":0.197,"h":1.12966,"depthRadius":0.196,"seg":4,"x":0.34955,"y":0.9525,"z":0.12874,"rx":0.09336,"rz":-0.24556},
+    {"joint":"body","tile":"acid","op":"shell","w":0.832,"h":1.008,"d":0.823,"x":0.35003,"y":1.036,"z":-0.32845,"ry":0.7536,"rz":-0.204},
+    {"joint":"body","tile":"violet","op":"cone","r":0.284,"h":1.15232,"depthRadius":0.291,"seg":5,"x":0.44369,"y":-0.2375,"z":-0.56941,"rx":-2.55311,"rz":-0.28802},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.25,"h":0.83469,"depthRadius":0.251,"seg":4,"x":-0.24912,"y":-0.2275,"z":-0.59005,"rx":-2.44725,"rz":0.41497},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.314,"h":1.37634,"depthRadius":0.303,"seg":5,"x":0.42806,"y":0.376,"z":-0.40167,"rx":-0.23357,"rz":-0.24184},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.228,"h":0.8042,"depthRadius":0.259,"seg":5,"x":0.57817,"y":0.9345,"z":-0.59748,"rx":-0.46626,"rz":-0.31503},
+    {"joint":"body","tile":"bone","op":"cone","r":0.091,"h":0.71042,"depthRadius":0.096,"seg":5,"x":0.5403,"y":1.3475,"z":-0.55887,"rx":0.19175,"rz":0.24246},
+    {"joint":"body","tile":"sinew","op":"cone","r":0.197,"h":1.12966,"depthRadius":0.196,"seg":4,"x":-0.06328,"y":0.9525,"z":-0.36708,"rx":-0.25886,"rz":0.04325},
+    {"joint":"body","tile":"acid","op":"shell","w":0.832,"h":1.008,"d":0.823,"x":-0.45946,"y":1.036,"z":-0.13891,"ry":2.84799,"rz":-0.204},
+    {"joint":"body","tile":"violet","op":"cone","r":0.284,"h":1.15232,"depthRadius":0.291,"seg":5,"x":-0.71497,"y":-0.2375,"z":-0.09954,"rx":3.11638,"rz":0.6472},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.25,"h":0.83469,"depthRadius":0.251,"seg":4,"x":-0.38644,"y":-0.2275,"z":0.51077,"rx":2.40175,"rz":0.3105},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.314,"h":1.37634,"depthRadius":0.303,"seg":5,"x":-0.56188,"y":0.376,"z":-0.16988,"rx":-0.10028,"rz":0.31978},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.228,"h":0.8042,"depthRadius":0.259,"seg":5,"x":-0.80652,"y":0.9345,"z":-0.20197,"rx":-0.06423,"rz":0.55281},
+    {"joint":"body","tile":"bone","op":"cone","r":0.091,"h":0.71042,"depthRadius":0.096,"seg":5,"x":-0.75414,"y":1.3475,"z":-0.18848,"rx":0.12054,"rz":-0.28407},
+    {"joint":"body","tile":"sinew","op":"cone","r":0.197,"h":1.12966,"depthRadius":0.196,"seg":4,"x":-0.28626,"y":0.9525,"z":0.23835,"rx":0.16953,"rz":0.20121}
   ]
 }

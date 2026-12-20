@@ -18,8 +18,15 @@ function source(prefix){
 const s=source('boot-')
 // Test the actual installed game. The mod guide does not expose a table
 // for wildlife, so the short names here must follow the target build.
-const wildlife=s.match(/([\w$]+) as zs,/)[1]
-assert(s.includes(wildlife+'={wildDog:') && s.includes('window.__sys[e.name]=e'))
+// Read the species table the wildlife module actually imports. Following
+// the reference catches a stale short name even if the old name now exists
+// as a different export. The two supported builds use zH and zs.
+const fauna=source('fauna-life')
+const wildlife=s.match(/([\w$]+)=\{wildDog:/)?.[1]
+const wildlifeKey=fauna.match(/[{,]([\w$]+) as K[,}]/)?.[1]
+assert(wildlife&&['zs','zH'].includes(wildlifeKey),'Recheck wildlife imports for this build')
+assert(s.includes(wildlife+' as '+wildlifeKey+',')&&s.includes('window.__sys[e.name]=e'))
+const dec20=wildlifeKey==='zH'
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
 const webgl={renderer:{isWebGLRenderer:true,capabilities:{isWebGL2:true}}}
 const species={wildDog:vm.runInNewContext('('+s.split(wildlife+'={wildDog:')[1].split(',wildBoar:')[0]+')')}
@@ -28,10 +35,16 @@ const species={wildDog:vm.runInNewContext('('+s.split(wildlife+'={wildDog:')[1].
 const spId=id=>'local.voraxis:'+id
 const postKey='mod:local.voraxis:post'
 const hiveSpecies=['vxSkitter','vxClaw','vxSpine','vxGuard','vxSiege','vxMother','vxCore','vxSporePod','vxSkyreaver','vxLance']
-const code=source('fauna-life').split('web-shared-BlHqzAWE.js";')[1].split('export{')[0]
-const {World,attack}=vm.runInNewContext(code+';({World:Et,attack:I})',{
-  K:species,st:()=>()=>.5,nt:String,et:T.V,ot:()=>true,at:()=>false,w:{cap:30},Q:()=>1,
-  lt:{on:false},R:0,it:()=>0,rt:()=>1,ut:()=>{},dt:()=>{}
+// FaunaWorld is a named export. The private bite handler has no export,
+// so find the function that the installed chase branch calls with its
+// target, time step and running speed. Leave the actual attack intact.
+const code=fauna.slice(0,fauna.lastIndexOf('export{')).replace(/^(?:import[^;]+;\s*)+/,'')
+const worldName=fauna.match(/([\w$]+) as FaunaWorld\b/)?.[1]
+const attackName=code.match(/case"chase":return ([\w$]+)\([\w$]+,[\w$]+,[\w$]+\.target,[\w$]+,[\w$]+\[2\]\)/)?.[1]
+assert(worldName&&attackName,'Recheck FaunaWorld and its chase handler for this build')
+const {World,attack}=vm.runInNewContext(code+';({World:'+worldName+',attack:'+attackName+'})',{
+  K:species,st:()=>()=>.5,nt:String,et:T.V,ot:()=>true,at:()=>false,w:{cap:30},[dec20?'G':'Q']:()=>1,
+  lt:{on:false},[dec20?'A':'R']:0,it:()=>0,rt:()=>1,ut:()=>{},dt:()=>{}
 })
 const ranks=[['recruit',1,1],['veteran',2,1.1],['ironclad',4,1.2]]
 for(const [preset,copies,power] of ranks){
@@ -167,7 +180,16 @@ list.push(wild.W.make(spId('vxCore'),5,6,{role:'test'}))
 // A shared draw call still needs a separate transform for every shell,
 // leg and spine. Give each Skitterling a different square so a duplicate
 // model cannot hide a missing one behind the right total instance count.
+// Blender's horns include both four-sided and five-sided cones in the
+// same colour. Their vertex layouts differ, so the comparison needs the
+// shape parameters as well as the material and geometry type.
+function matchesBatch(o,mesh){
+ return o.geometry.type===mesh.geometry.type &&
+   JSON.stringify(o.geometry.parameters)===JSON.stringify(mesh.geometry.parameters) &&
+   o.material.color.equals(mesh.material.color) && o.material.emissive.equals(mesh.material.emissive)
+}
 function checkSwarmRendering(rig,sample){
+ const batchCount=15,partCount=54
  const swarm=[],pending=new Set()
  function add(n){
    while(swarm.length<n){
@@ -180,9 +202,7 @@ function checkSwarmRendering(rig,sample){
  }
  function flush(visible){
    rig.flush()
-   // Five shell colours plus one cone batch. The ivory tail tip shares
-   // the spines' colour, but its shape still needs a separate draw.
-   assert.equal(rig.batches.length,6)
+   assert.equal(rig.batches.length,batchCount)
    const squares=new Map(),matrix=new T.n()
    for(const {mesh} of rig.batches){
      assert(mesh.isInstancedMesh&&mesh.parent)
@@ -204,13 +224,13 @@ function checkSwarmRendering(rig,sample){
      }
    }
    assert.equal(squares.size,visible.length)
-   for(const {animal:{pos}} of visible)assert.equal(squares.get(pos.x/10+','+pos.z/10),35)
+   for(const {animal:{pos}} of visible)assert.equal(squares.get(pos.x/10+','+pos.z/10),partCount)
    // When buffers grow the old meshes must stop drawing and release
-   // their GPU allocations. Only the current six may remain in use.
-   assert.equal(pending.size,6)
+   // their GPU allocations. Only the current batches may remain in use.
+   assert.equal(pending.size,batchCount)
    let meshes=0
    scene.traverse(o=>{if(o.isMesh)meshes++})
-   assert.equal(meshes,6)
+   assert.equal(meshes,batchCount)
  }
  add(2)
  flush(swarm)
@@ -236,7 +256,7 @@ function checkSwarmRendering(rig,sample){
  const pieces=[]
  pose.root.traverse(o=>{if(o.isMesh)pieces.push(o)})
  for(const {mesh,parts} of rig.batches){
-   const expected=pieces.filter(o=>o.geometry.type===mesh.geometry.type&&o.material.color.equals(mesh.material.color))
+   const expected=pieces.filter(o=>matchesBatch(o,mesh))
    assert.equal(expected.length,parts.length)
    expected.forEach((part,i)=>{
      const actual=new T.n()
@@ -296,7 +316,7 @@ for(const [id,rig] of wild.rigs){
  if(pending){
    assert.equal(pending.size,0)
    assert.equal(rig.slots.size,0)
-   console.log('760 Skitterling models in six batches, movement, fog, bodies and cleanup passed')
+   console.log('760 full-detail Skitterling models, movement, fog, bodies and cleanup passed')
  }
  assert.equal(scene.children.length,0)
 }
@@ -354,7 +374,7 @@ wild.rigs.clear()
      for(const {root} of reference.slots)root.traverseVisible(o=>{if(o.isMesh)pieces.push(o)})
      let count=0
      for(const {mesh} of rig.batches){
-       const expected=pieces.filter(o=>o.geometry.type===mesh.geometry.type&&o.material.color.equals(mesh.material.color))
+       const expected=pieces.filter(o=>matchesBatch(o,mesh))
        assert.equal(mesh.count,expected.length,sp)
        assert.equal(mesh.visible,mesh.count>0,sp)
        count+=mesh.count
@@ -390,8 +410,11 @@ wild.rigs.clear()
 console.log('Passed wave, restore, aura, shooting, vehicle, charge, brood and model checks')
 
 import {campaignLayer,warnHive,overrunBases} from './local.voraxis/main.js'
-for(const token of ['Ghr as a0Q','Dd as OJ','ce as jR','flipWorld:vB','joinWar:gYe','flipSystem:oH','worldHolder:pYe','wardHeld:Il','jeo as gU'])assert(s.includes(token),token)
-assert(source('live-tables').includes('jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
+const tokens=dec20
+ ? ['Zbr as a19','fd as O_','le as jW','flipWorld:w9','joinWar:qZe','flipSystem:NH','worldHolder:jZe','wardHeld:Ci','Kao as gX']
+ : ['Ghr as a0Q','Dd as OJ','ce as jR','flipWorld:vB','joinWar:gYe','flipSystem:oH','worldHolder:pYe','wardHeld:Il','jeo as gU']
+for(const token of tokens)assert(s.includes(token),token)
+assert(source('live-tables').includes(dec20?'jW as Ee':'jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
 assert(source('wildlife-system').includes('Dt("faunaKilled",n,r||null,t)'))
 const key='local.voraxis:hive'
 const ce={lost:{},colonial:{name:'Colonial',short:'Col',col:'blue'},frontier:{}}
@@ -409,7 +432,27 @@ const fn=name=>{
   do{depth+=Number(s[i]==='{')-Number(s[i]==='}');i++}while(depth)
   return s.slice(start,i)
 }
-vm.runInNewContext(['sv','hYe','yYe','gYe','Dd','vB','oH'].map(fn).join('\n'),ctx)
+// Minified names change when Dropnauts is rebuilt. Only translate the
+// names on the test sandbox. This keeps each extracted game function
+// intact, including the calls between functions. Forward assignments
+// as well as reads so the later diplomacy tests can swap event handlers.
+function bindings(scope,names){
+ if(!dec20)return scope
+ const result={}
+ for(const [old,current] of Object.entries(names)){
+   Object.defineProperty(result,current,{configurable:true,
+     get(){return scope[old]},set(value){scope[old]=value}})
+ }
+ return result
+}
+const diplomacy=bindings(ctx,{
+ ce:'le',Lre:'Lie',bp:'Mh',Fa:'Ga',Il:'Ci',pYe:'jZe',Ed:'Wd',Sae:'vre',U$o:'cLo',
+ Dl:'al',Og:'Hg',qc:'sc',h:'p',xe:'ve',_Ao:'VLo',Id:'Kd',fl:'vi',
+ Uf:'qf',IKn:'fXn',$p:'Lh',mO:'jO',TH:'rB',nAo:'OLo',EKn:'lXn',YN:'SP',Pu:'Vu',jn:'Fn'
+})
+const warFns=dec20?['hv','WZe','KZe','qZe','fd','w9','NH']:['sv','hYe','yYe','gYe','Dd','vB','oH']
+vm.runInNewContext(warFns.map(fn).join('\n'),diplomacy)
+if(dec20)Object.assign(ctx,{sv:diplomacy.hv,gYe:diplomacy.qZe,Dd:diplomacy.fd,vB:diplomacy.w9,oH:diplomacy.NH})
 const cls='local.voraxis:sporeArk'
 const mockSpace={start(c,faction,opts){
  assert.deepEqual(opts.fleet,[[cls,1]])
@@ -569,8 +612,12 @@ const hives=()=>c.factions[key].brood.worlds
  const sim={de:T.V,ft:T.J,Beo:null,Tt:{},Ds:()=>0,$t:()=>new T.J(),ln:{hSmg:{burst:3}},
    i8t:{raiderQuad:{weapon:'hSmg'}},xe:()=>{},wDn:()=>true,
    fi:(hook,...args)=>sys[hook](...args)||[]}
- const spawn=vm.runInNewContext('let Feo=1;'+s.slice(s.indexOf('class Heo{'),s.indexOf('const Beo=new'))+
-   fn('jeo')+fn('h8')+fn('$Ke')+';jeo',sim)
+ const drone=bindings(sim,{de:'de',ft:'gt',Beo:'Gao',Tt:'$t',Ds:'Us',$t:'Ot',ln:'cn',
+   i8t:'wzt',xe:'ve',wDn:'pBn',fi:'wi'})
+ const [seq,unit,mesh,launch,intercept,impact]=dec20
+   ? ['Wao','jao','Gao','Kao','C8','_Ye']:['Feo','Heo','Beo','jeo','h8','$Ke']
+ const spawn=vm.runInNewContext('let '+seq+'=1;'+s.slice(s.indexOf('class '+unit+'{'),s.indexOf('const '+mesh+'=new'))+
+   fn(launch)+fn(intercept)+fn(impact)+';'+launch,drone)
  install(api,species,T,()=>wild,()=>[],layer,spawn)
  const planetA=planet('aa'),site=planetA.sites[0]
  const colony={stage:1,serial:3,cleared:[]}
@@ -615,7 +662,7 @@ const hives=()=>c.factions[key].brood.worlds
  game.ship.state='landed'
  assert(!sys.airThreats(game,{...craft,isKestrel:true}))
  game.ship.state='inbound'
- sim.h8(game,craft,.5)
+ drone[intercept](game,craft,.5)
  assert.equal(craft.hp,200-10-7*count-30)
  assert.equal(sys.airThreats(game,craft).length,0)
  const wingman={...craft,pos:{x:71,y:15,z:70}}
@@ -836,18 +883,22 @@ const hives=()=>c.factions[key].brood.worlds
 // staffing. A five-food greenhouse and two soldiers eating half a unit
 // each should add four supplies per minute before the Hive arrives.
 {
- const methods=s.slice(s.indexOf('get foodRate(){return Oq'),s.indexOf('updateFoodPile(t=!1)'))
+ const methods=s.slice(s.indexOf('get foodRate(){return '),s.indexOf('updateFoodPile(t=!1)'))
  const ration=s.slice(s.indexOf('updateRations(t){'),s.indexOf('updateColony(t){'))
- const table=s.match(/ion=({camp:[^}]+})/)[1]
- const engine={jL:()=>1,K$:()=>1,Yl:()=>1,Oge:()=>1,Qa:{},lr:r=>r.def.food,
-   qwo:()=>false,hxn:()=>0,jbn:.5,K8:e=>e.hold??={t:0}}
+ const [baseType,crops,stockOf,stepSite,hold,foodChange]=dec20
+   ? ['fK','nin','NZe','UZn','DEo','ZAt']:['Oq','ion','lYe','aKn','c$o','hAt']
+ const table=s.match(/=({camp:[^}]+,farmField:[^}]+})/)[1]
+ const helpers={jL:()=>1,K$:()=>1,Yl:()=>1,Oge:()=>1,Qa:{},lr:r=>r.def.food,
+   qwo:()=>false,hxn:()=>0,jbn:.5,K8:e=>e.hold??={t:0},nFn:()=>22,nOt:()=>0,Fb:()=>648}
+ const engine=bindings(helpers,{jL:'gC',K$:'xA',Yl:'cc',Oge:'Uye',Qa:'ja',lr:'hr',qwo:'dwo',
+   hxn:'$6n',jbn:'t5n',K8:'dT',nFn:'MFn',nOt:'hRt',Fb:'Zb'})
  const {Base,run}=vm.runInNewContext(`
-  const ion=${table}
-  class Oq{${methods} ${ration} get prodBonus(){return 2}}
-  ${fn('lYe')}
-  ${fn('aKn')}
-  ${fn('c$o').split('const m=d.some')[0]}}
-  ;({Base:Oq,run:aKn})`,engine)
+  const ${crops}=${table}
+  class ${baseType}{${methods} ${ration} get prodBonus(){return 2}}
+  ${fn(stockOf)}
+  ${fn(stepSite)}
+  ${fn(hold).split('const m=d.some')[0]}}
+  ;({Base:${baseType},run:${stepSite}})`,engine)
  const base=id=>({id,mode:'fob',status:'active',state:{supply:20,structures:[
    {kind:'greenhouse',built:true,def:{food:5}},{kind:'garden',built:true,wrecked:true,def:{food:2}},
    {kind:'farmField',built:false,def:{food:3}}]}})
@@ -871,12 +922,14 @@ const hives=()=>c.factions[key].brood.worlds
    worlds[p.id]={stage:3}
    active.fob.game=active
    sys.siteLoaded(active,null)
-   Object.assign(engine,{nFn:()=>22,nOt:()=>0,Fb:()=>648})
-   vm.runInNewContext(fn('hAt'),engine)
-   const land=vm.runInNewContext([fn('XJn'),fn('QJn'),fn('PMe'),fn('_5e'),
-     '(g,t,n)=>{XJn(g.campaign,"food",-n);return _5e(g,t,{food:n})}'].join('\n'),
-     {$B:()=>['food'],nT:(m,k)=>m[k],bM:Math.floor,Fb:()=>648,
-      NMe:t=>t.colony,_Pe:(m,k,n)=>m[k]=n,pw:m=>m.food>0})
+   vm.runInNewContext(fn(foodChange),engine)
+   const [shipStock,freeSpace,addCargo,deliver]=dec20
+     ? ['Oss','a4e','Rss','Ove']:['XJn','QJn','PMe','_5e']
+   const land=vm.runInNewContext([fn(shipStock),fn(freeSpace),fn(addCargo),fn(deliver),
+     `(g,t,n)=>{${shipStock}(g.campaign,"food",-n);return ${deliver}(g,t,{food:n})}`].join('\n'),
+     bindings({$B:()=>['food'],nT:(m,k)=>m[k],bM:Math.floor,Fb:()=>648,
+      NMe:t=>t.colony,_Pe:(m,k,n)=>m[k]=n,pw:m=>m.food>0},
+      {$B:'iW',nT:'wT',bM:'AM',Fb:'Zb',NMe:'o4e',_Pe:'XFe',pw:'kw'}))
    const minute=()=>{active._ratT=0;update.call(active,60)}
    for(let i=0;i<3;i++)minute()
    assert.equal(colony.food,0)
@@ -894,7 +947,7 @@ const hives=()=>c.factions[key].brood.worlds
    // production so the governor cannot spend the result on construction.
    // Include the site's scheduling loop. It decides which settlements
    // have a live FOB, which are skipped, and when rates must be restored.
-   const offsite=fn('v$o').split('if(e.occupied||(u&&!u.liveN')[0]
+   const offsite=fn(dec20?'YEo':'v$o').split('if(e.occupied||(u&&!u.liveN')[0]
    assert(offsite.endsWith(';'))
    let rates,failDuringProduction=false
    function production(){
@@ -904,13 +957,20 @@ const hives=()=>c.factions[key].brood.worlds
    // Small frame steps queue the work, then run a separate loop after
    // skipSite has already been checked for the last site in the galaxy.
    // Keep both branches of the game's scheduler and its frame budget.
-   const scheduler=s.slice(s.indexOf('const JTe=new WeakMap;let f$o='),s.indexOf(',tKn=new WeakMap,nKn='))+
+   const scheduler=dec20?
+     s.slice(s.indexOf('const w$e=new WeakMap;let FEo='),s.indexOf(',RZn=new WeakMap,EZn='))+
+     ';'+s.slice(s.indexOf('const $lt=e=>bre.BASE'),s.indexOf('function GEo(')):
+     s.slice(s.indexOf('const JTe=new WeakMap;let f$o='),s.indexOf(',tKn=new WeakMap,nKn='))+
      ';'+s.slice(s.indexOf('const Frt=e=>kae.BASE'),s.indexOf('function y$o('))
-   const simulate=vm.runInNewContext([scheduler,fn('aKn'),fn('aRt'),offsite+'t.stock=S}', 'm$o'].join(';'),{
+   const simulate=vm.runInNewContext([scheduler,fn(stepSite),fn(dec20?'kLt':'aRt'),
+     offsite+'t.stock=S}',dec20?'WEo':'m$o'].join(';'),bindings({
      bo:()=>true,B7t:()=>false,rKn:(campaign,sys,p)=>({campaign,p}),ul:e=>e.colony,E8:()=>0,
      hY:()=>null,Sp:()=>1,Oge:()=>1,Hwo:()=>null,_$o:()=>({}),Ywo:production,
      jL:()=>1,j5:()=>({prod:1}),kP:()=>1,Yl:()=>1,K$:()=>1,jce:()=>({supply:1}),
-     Do:()=>null,JO:()=>false,n1:()=>{},hxn:i=>i.herd.n,nFn:()=>0,hAt:engine.hAt,Fb:engine.Fb})
+     Do:()=>null,JO:()=>false,n1:()=>{},hxn:i=>i.herd.n,nFn:()=>0,hAt:engine[foodChange],Fb:helpers.Fb},
+     {bo:'ho',B7t:'nLt',rKn:'IZn',ul:'Tl',E8:'b6',hY:'awo',Sp:'Oh',Oge:'Uye',Hwo:'ZY',_$o:'VEo',
+      Ywo:'pwo',jL:'gC',j5:'tv',kP:'KP',Yl:'cc',K$:'xA',jce:'Kde',Do:'Ys',JO:'T7',n1:'p1',hxn:'$6n',
+      nFn:'MFn',hAt:'ZAt',Fb:'Zb'}))
    const make=id=>({id,mode:'outpost',outpost:{stock:100,baseRate:4},colony:{food:50,pop:5,herd:{n:2}}})
    const remote=make('distant'),live=make('here'),skip=make('skipped'),normal=make('healthy')
    const original=globalThis.__director
@@ -1037,10 +1097,11 @@ const hives=()=>c.factions[key].brood.worlds
  const colonyCode=source('colony-system')
  const noop=()=>{}
  const burial=vm.runInNewContext('const ct={};'+
-   colonyCode.slice(colonyCode.indexOf('const Ln={SPOILS:'),colonyCode.indexOf('const On=t=>Qe'))+
-   colonyCode.slice(colonyCode.indexOf('ct.colonyBurial='),colonyCode.indexOf(';const E={HP:.7'))+
-   ';ct.colonyBurial',{Bn:noop,Hn:()=>null,it:()=>false,pt:()=>({}),gt:()=>true,O:noop,
-     P:noop,St:noop,bo:noop,Zs:noop,Qs:()=>({y:0}),uo:noop,p:noop})
+   colonyCode.slice(colonyCode.indexOf(dec20?'const Wn={SPOILS:':'const Ln={SPOILS:'),colonyCode.indexOf(dec20?'const Nn=t=>ss':'const On=t=>Qe'))+
+   colonyCode.slice(colonyCode.indexOf('ct.colonyBurial='),colonyCode.indexOf(dec20?';const z={HP:.7':';const E={HP:.7'))+
+   ';ct.colonyBurial',bindings({Bn:noop,Hn:()=>null,it:()=>false,pt:()=>({}),gt:()=>true,O:noop,
+     P:noop,St:noop,bo:noop,Zs:noop,Qs:()=>({y:0}),uo:noop,p:noop},
+     {Bn:'Fn',Hn:'Un',it:'it',pt:'pt',gt:'Mt',O:'O',P:'P',St:'St',bo:'bo',Zs:'rn',Qs:'nn',uo:'uo',p:'p'}))
  const sim={fob:{colony:{},structures:[vat],supply:0},squad:[],enemies:[],corpses:[...bodies],alert:noop}
  for(const u of g.units){
    u.order.loaded=true
@@ -1720,7 +1781,8 @@ assert(logs.some(l=>l.includes('last hive')))
 Object.assign(ctx,{Uf:()=>({minWar:480,peaceK:1,maxWars:2}),IKn:()=>({}),
  $p:(c,k)=>c.war.armies.filter(a=>a.key===k),mO:()=>assert.fail('truce attempted'),
  TH:()=>null,nAo:(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),EKn:{},YN:()=>1,Pu:()=>0,jn:()=>false})
-vm.runInNewContext([fn('DAo'),fn('lxa')].join('\n'),ctx)
+vm.runInNewContext([fn(dec20?'hCo':'DAo'),fn(dec20?'T8a':'lxa')].join('\n'),diplomacy)
+if(dec20)Object.assign(ctx,{DAo:diplomacy.hCo,lxa:diplomacy.T8a})
 const nox='noxian',pair=key+'|'+nox
 const neutralDeal={kind:'peace',a:'colonial',b:'frontier'}
 const sim={systems:[system(planet('NX'),nox),system(planet('VX'))],time:0,
@@ -1783,8 +1845,9 @@ if(process.argv[3]){
  assert(!clone.systems.some(s=>s.planets.some(p=>p.start&&clone.factions[key].brood.worlds[p.id])))
  // Run the installed missing-mod cleanup on a disposable campaign only.
  // Restored system ownership does not imply that added sites vanished.
- const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf('$ls={WEAPONS:'),s.indexOf('function Ols(e,t,n,s={})'))+
-   fn('Ols')+';Ols')
+ const remove=dec20?'vfs':'Ols'
+ const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf(dec20?'wfs={WEAPONS:':'$ls={WEAPONS:'),s.indexOf('function '+remove+'(e,t,n,s={})'))+
+   fn(remove)+';'+remove)
  const stripped=JSON.parse(JSON.stringify(c))
  const removed=cleanup(stripped,null,['local.deeprefit'])
  assert(!stripped.factions[key])
@@ -1881,7 +1944,10 @@ import {registerHooks} from 'node:module'
 const base='app://dropnauts/assets/'
 globalThis.__testThree=T
 globalThis.__testWar=campaignWar
-for(const token of ['Wl as hM','Aa as hN','Ds as pV','JA as iq','$b as e1','fn as VK','Qn as oM','Yl as pw','lB as OD','kYo as RW'])assert(s.includes(token+','),token)
+const startupExports=dec20
+ ? ['nc as hP','Ra as hQ','Us as p$','Tx as iu','Db as e1','hn as W2','es as oS','cc as pC','BB as OU','lta as Se']
+ : ['Wl as hM','Aa as hN','Ds as pV','JA as iq','$b as e1','fn as VK','Qn as oM','Yl as pw','lB as OD','kYo as RW']
+for(const token of startupExports)assert(s.includes(token+','),token)
 const requested=[]
 const hooks=registerHooks({
  resolve(url,context,next){
@@ -1893,9 +1959,9 @@ const hooks=registerHooks({
  },
  load(url,context,next){
    if(!url.startsWith(base))return next(url,context)
-   const source=url.includes('/boot-')?
-     'export class hM{update(){}};export const hN={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,pV=()=>0,iq=()=>null,VK={corvette:{}},a0Q=globalThis.__testWar,OJ=()=>{},jR={lost:{}},zs={wildDog:{temper:"hostile"}}':
-     'export const {ag,J,d,t,v}=globalThis.__testThree'
+   const source=!url.includes('/boot-')?'export const {ag,J,d,t,v}=globalThis.__testThree':dec20?
+     'export class hP{update(){}};export const hQ={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,p$=()=>0,iu=()=>null,W2={corvette:{}},a19=globalThis.__testWar,O_=()=>{},jW={lost:{}},zH={wildDog:{temper:"hostile"}}':
+     'export class hM{update(){}};export const hN={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,pV=()=>0,iq=()=>null,VK={corvette:{}},a0Q=globalThis.__testWar,OJ=()=>{},jR={lost:{}},zs={wildDog:{temper:"hostile"}}'
    return {source,format:'module',shortCircuit:true}
  }
 })
@@ -1905,7 +1971,7 @@ document.baseURI='app://dropnauts/index.html'
 const styles=[]
 document.head={append(el){styles.push(el)}}
 document.getElementById=id=>styles.find(el=>el.id===id)
-assert(s.includes('id="gx-sum"')&&s.includes('id="gxv-${Te}"'))
+assert(s.includes('id="gx-sum"')&&s.includes(dec20?'id="gxv-${ze}"':'id="gxv-${Te}"'))
 let calls=0
 for(const path of ['preload','resource','fallback']){
  const urls=[boot,three].map(u=>path==='fallback'?u:u+'?'+path)

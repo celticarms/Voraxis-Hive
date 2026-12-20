@@ -617,35 +617,70 @@ function quillReach(g,a,target){
 // gameBindings finds the game's wildlife table. We call it species
 // here. Start with the wild dog's chase and attack rules, then
 // replace the fields that differ for each creature.
-// Wildlife already caches paths, staggers decisions and follows waypoints.
-// When a large wave arrives together, the game may queue a request instead
-// of finding a path this tick. A waiting animal will normally retry each
-// tick. Try the simplest case once, after the first deferral. The native
-// movement routine still turns, checks collision, bites and chooses targets.
+// Wildlife can steer toward a target while waiting for a route. In a
+// large wave almost every animal asks in the first quarter second. Once
+// the worker falls behind, the game finishes those searches on the main
+// thread. Spread the first requests across the approach instead. The
+// animals all spawn together and still think, turn and collide normally.
 //
-// _pq is private to the tested Windows build. A different layout, a moved
-// target, a blocked animal or a trip between map sections stays entirely
-// with the game's queue. Never intercept the squad's navigation functions.
-function directChase(a,nav){
-  const q=a._pq
-  if(q?.wait!==true||q.n!==1||a.state!=='chase'||a._pl||!(a.repath>0))return false
-  const target=a.target,p=a.pos
-  if(!active(target)||target.pos.x!==q.tx||target.pos.z!==q.tz)return false
-  const dx=p.x-q.tx,dz=p.z-q.tz
+// The pane, repath and _pq fields are private to this build. Only use
+// them on a known layout. Never change the game's navigation functions.
+// A clear shot through a window doesn't mean a body fits through it.
+// Use the game's clearance test and leave weighted ground to its search.
+function clearSegment(pane,p,end){
+  return pane.walkable(p,end)&&(!pane.fcost||pane.fcSeg?.(p,end)===0)
+}
+function paceScout(a,nav,squad,index){
+  if(a.repath!==0||a._pq!==null||a._pl!==false||a.path||a.state!=='graze')return
+  const p=a.pos,pane=nav.paneAt?.(p.x,p.z)
+  if(!pane||typeof pane.walkable!=='function')return
+  // Predict the nearest squad member only to check the ground ahead.
+  // Wildlife still selects the actual target on its own first decision.
+  let nearest=null,best=Infinity
+  for(const u of squad){
+    const dx=u.pos.x-p.x,dz=u.pos.z-p.z,d=dx*dx+dz*dz
+    if(d<best){best=d;nearest=u.pos}
+  }
+  if(!nearest||best<=36||pane!==nav.paneAt(nearest.x,nearest.z))return
+  // 13 visits every one of the 32 slots before repeating. Consecutive
+  // animals and the four spawn directions get different times without
+  // borrowing a random draw from the campaign. Check up to the furthest
+  // point a Warrior-boosted scout could reach before the request is due.
+  const wait=(1+(index*13%32))/24
+  const f=Math.min(1,(wait*types.vxSkitter[3]*1.18+1)/Math.sqrt(best))
+  const end={x:p.x+(nearest.x-p.x)*f,z:p.z+(nearest.z-p.z)*f}
+  if(clearSegment(pane,p,end))a.repath=wait
+}
+
+// For a straight chase, check the route just before the next search.
+// Also handle a first deferral when a native search has already begun.
+// A blocked animal, a moving destination on a pending request or a trip
+// between map sections stays with the normal pathfinder. Each animal
+// owns its waypoint array because the game removes waypoints as it moves.
+function directChase(a,nav,dt=0){
+  const q=a._pq,waiting=q?.wait===true
+  if(a.state!=='chase'||a._pl||!(a.repath>0)||!active(a.target))return false
+  const {x,z}=a.target.pos,p=a.pos
+  if(waiting){
+    if(q.n!==1||x!==q.tx||z!==q.tz)return false
+  }else if(!(dt>0&&dt<=.1&&a.repath<=dt+1e-6&&a.think>dt&&
+             a._pl===false&&(q===null||q?.wait===false)&&Number.isInteger(a.id)))return false
+  const dx=p.x-x,dz=p.z-z
   if(dx*dx+dz*dz<=36)return false
   const pane=nav.paneAt?.(p.x,p.z)
-  if(!pane||pane!==nav.paneAt(q.tx,q.tz)||typeof pane.walkable!=='function'||
+  if(!pane||pane!==nav.paneAt(x,z)||typeof pane.walkable!=='function'||
      !Number.isFinite(pane.minX)||!Number.isFinite(pane.minZ))return false
-
-  // A clear shot through a window does not make a route walkable. Use
-  // the game's body-clearance test all the way to the target cell centre.
-  // Leave weighted terrain to the cost-aware search. Each mover consumes
-  // its own list of waypoints, so sharing a path array would skip turns.
-  const end={x:pane.minX+Math.floor(q.tx-pane.minX)+.5,z:pane.minZ+Math.floor(q.tz-pane.minZ)+.5}
-  if(!pane.walkable(p,end)||pane.fcost&&pane.fcSeg?.(p,end)!==0)return false
+  const end={x:pane.minX+Math.floor(x-pane.minX)+.5,z:pane.minZ+Math.floor(z-pane.minZ)+.5}
+  if(!clearSegment(pane,p,end))return false
   a.path=[end]
-  q.wait=false
-  q.no=0
+  if(waiting){
+    q.wait=false
+    q.no=0
+  }else{
+    // Stay inside wildlife's normal 1.2–1.8 second refresh interval.
+    // Use the animal's stable identity so the next checks stay spread out.
+    a.repath+=1.2+.6*((a.id*17)%31)/31
+  }
   return true
 }
 
@@ -856,7 +891,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
           const dx=a.pos.x-leader.pos.x,dz=a.pos.z-leader.pos.z
           a.def=dx*dx+dz*dz<24*24?faster:normal
         }else a.def=normal
-        if(a._pq?.wait)directChase(a,g.nav)
+        if(a._pq?.wait||a.repath>0&&a.repath<=dt+1e-6)directChase(a,g.nav,dt)
         continue
       }
       const power=a.vxPower??1
@@ -1119,25 +1154,38 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
     // occupies. Give the entire pack one search budget so the four lead
     // Riftclaws can look beyond the old crowd before the next ring fills.
     const stop=6*pack.reduce((sum,[,n])=>sum+n,0)
-    let count=0,attempt=0
+    let count=0,attempt=0,offsetX=0,offsetZ=0
     for(const [sp,n] of pack){
+      const id=speciesId(sp)
       let placed=0
       while(placed<n&&attempt<stop){
         const front=fronts[attempt%fronts.length]
-        const step=Math.floor(attempt++/fronts.length)
-        const angle=step*2.4,radius=Math.sqrt(step)*.85
-        const cell=nav.nearestFree(front.x+radius*Math.sin(angle),front.z+radius*Math.cos(angle),2)
+        // Each front tries the same spiral offset once. Compute that
+        // offset just once per ring, including when a position is rejected.
+        if(attempt%fronts.length===0){
+          const step=attempt/fronts.length,angle=step*2.4,radius=Math.sqrt(step)*.85
+          offsetX=radius*Math.sin(angle)
+          offsetZ=radius*Math.cos(angle)
+        }
+        attempt++
+        const cell=nav.nearestFree(front.x+offsetX,front.z+offsetZ,2)
         if(!cell)continue
         const key=cell[0]+','+cell[1]
         if(occupied.has(key))continue
         const x=nav.minX+cell[0]+.5,z=nav.minZ+cell[1]+.5
-        if(squad.some(u=>Math.hypot(x-u.pos.x,z-u.pos.z)<36))continue
+        let tooClose=false
+        for(const u of squad){
+          const dx=x-u.pos.x,dz=z-u.pos.z
+          if(dx*dx+dz*dz<36*36){tooClose=true;break}
+        }
+        if(tooClose)continue
         // This is the game's wildlife constructor used by spawnAround.
         // We already chose a free cell, so avoid a second random offset.
-        const animal=world.make(speciesId(sp),x,z,{role:'enc'})
+        const animal=world.make(id,x,z,{role:'enc'})
         if(!animal)continue
         occupied.add(key)
         prepareMob(animal,g.campaign,0,true)
+        if(id===skitterId)paceScout(animal,nav,squad,placed)
         placed++
         count++
       }
@@ -3794,51 +3842,19 @@ function installDossiers(core,animals){
 // the weapons, target marker and model always follow the same coordinates.
 // The bow points along positive X, height is Y and the two flanks are ±Z.
 function growArk(T){
-  const hull=new T.J(),shell=new T.ag(1,1),horn=new T.d(1,1,7)
+  const recipe={"id":"local.voraxis:sporeArk","name":"Spore Ark","tiles":{"void":{"color":"#170f29","emissive":"#080510"},"blood":{"color":"#962348","emissive":"#390a21"},"sinew":{"color":"#ea445f","emissive":"#af0921"},"violet":{"color":"#8241ae","emissive":"#391258"},"edge":{"color":"#c282ec","emissive":"#552273"},"bone":{"color":"#f6d6ae","emissive":"#4f301c"},"indigo":{"color":"#4c286e","emissive":"#220838"},"organ":{"color":"#ff6727","emissive":"#df2609"},"gold":{"color":"#ffcf61","emissive":"#fd7903"},"chitin":{"color":"#302047","emissive":"#190b26"},"amber":{"color":"#ff961c","emissive":"#ff4c02"},"horn":{"color":"#ac6e62","emissive":"#35101c"}},"parts":[{"joint":"body","tile":"void","op":"shell","w":78,"h":17,"d":29,"x":-2,"y":11},{"joint":"body","tile":"blood","op":"shell","w":58,"h":21,"d":34,"x":-12,"y":12},{"joint":"body","tile":"sinew","op":"shell","w":36,"h":18,"d":28,"x":-25,"y":13},{"joint":"body","tile":"violet","op":"shell","w":25,"h":16.368,"d":26.784,"x":22,"y":14,"rz":-0.35},{"joint":"body","tile":"edge","op":"cone","r":4.8,"h":19.70084,"depthRadius":5.4,"seg":6,"x":13.5,"y":17.74,"rz":1.30326},{"joint":"body","tile":"bone","op":"cone","r":2.7,"h":19.2018,"depthRadius":3.15,"seg":6,"x":11.5,"y":20.088,"rz":1.08721},{"joint":"body","tile":"indigo","op":"shell","w":25,"h":20.592,"d":33.696,"x":11,"y":14,"rz":-0.35},{"joint":"body","tile":"edge","op":"cone","r":4.8,"h":20.09798,"depthRadius":5.4,"seg":6,"x":2.5,"y":22.06,"rz":1.23872},{"joint":"body","tile":"bone","op":"cone","r":2.7,"h":20.37542,"depthRadius":3.15,"seg":6,"x":0.5,"y":25.272,"rz":0.98693},{"joint":"body","tile":"violet","op":"shell","w":25,"h":22,"d":36,"y":14,"rz":-0.35},{"joint":"body","tile":"edge","op":"cone","r":4.8,"h":20.24846,"depthRadius":5.4,"seg":6,"x":-8.5,"y":23.5,"rz":1.21781},{"joint":"body","tile":"bone","op":"cone","r":2.7,"h":20.80865,"depthRadius":3.15,"seg":6,"x":-10.5,"y":27,"rz":0.95613},{"joint":"body","tile":"indigo","op":"shell","w":25,"h":20.592,"d":33.696,"x":-11,"y":14,"rz":-0.35},{"joint":"body","tile":"edge","op":"cone","r":4.8,"h":20.09798,"depthRadius":5.4,"seg":6,"x":-19.5,"y":22.06,"rz":1.23872},{"joint":"body","tile":"bone","op":"cone","r":2.7,"h":20.37542,"depthRadius":3.15,"seg":6,"x":-21.5,"y":25.272,"rz":0.98693},{"joint":"body","tile":"violet","op":"shell","w":25,"h":16.368,"d":26.784,"x":-22,"y":14,"rz":-0.35},{"joint":"body","tile":"edge","op":"cone","r":4.8,"h":19.70084,"depthRadius":5.4,"seg":6,"x":-30.5,"y":17.74,"rz":1.30326},{"joint":"body","tile":"bone","op":"cone","r":2.7,"h":19.2018,"depthRadius":3.15,"seg":6,"x":-32.5,"y":20.088,"rz":1.08721},{"joint":"body","tile":"organ","op":"shell","w":16,"h":11,"d":11,"x":34,"y":11.7,"spore":true},{"joint":"body","tile":"gold","op":"cone","r":3.1,"h":13,"depthRadius":3.2,"seg":6,"x":38.5,"y":12,"rz":-1.5708},{"joint":"body","tile":"chitin","op":"shell","w":27,"h":15,"d":13,"x":24.5,"y":11.5,"z":-9,"rz":-0.06},{"joint":"body","tile":"violet","op":"shell","w":22,"h":12,"d":14,"x":26,"y":14,"z":-8,"ry":-0.13,"rz":-0.3},{"joint":"body","tile":"amber","op":"shell","w":10,"h":3.8,"d":4.8,"x":32.4,"y":14.8,"z":-11,"ry":-0.46,"rz":-0.21},{"joint":"body","tile":"horn","op":"cyl","r":4.2,"h":10.48809,"depthRadius":4.3,"seg":6,"x":34,"y":9.5,"z":-11.5,"rx":-1.89255,"rz":-1.26452},{"joint":"body","tile":"bone","op":"cone","r":5,"h":18.41413,"depthRadius":4.3,"seg":7,"x":44.6,"y":11,"z":-8.1,"rx":1.19707,"rz":-0.93354},{"joint":"body","tile":"bone","op":"cone","r":2.6,"h":16.55295,"depthRadius":2.7,"seg":5,"x":36,"y":6.5,"z":-4.5,"rx":2.35619,"rz":-1.3116},{"joint":"body","tile":"chitin","op":"cone","r":7.4,"h":32.13019,"depthRadius":8,"seg":6,"x":7.34,"y":12.5,"z":-20.04,"rx":-1.52554,"rz":0.81219},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":30.69329,"depthRadius":5.4,"seg":5,"x":8.37,"y":14.75,"z":-20.01,"rx":-1.54583,"rz":0.85997},{"joint":"body","tile":"bone","op":"cone","r":2.968,"h":22.24106,"depthRadius":3.922,"seg":5,"x":-2.73,"y":13,"z":-28.271,"rx":-1.78436,"rz":1.13263},{"joint":"body","tile":"amber","op":"shell","w":9.268,"h":8.208,"d":8.314,"x":16.5,"y":16.1,"z":-14,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":7.4,"h":29.77255,"depthRadius":8,"seg":6,"x":-4.125,"y":13,"z":-18.955,"rx":-1.47378,"rz":0.80447},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":28.43337,"depthRadius":5.4,"seg":5,"x":-3.1375,"y":15.25,"z":-18.9675,"rx":-1.49022,"rz":0.85607},{"joint":"body","tile":"bone","op":"cone","r":2.73,"h":20.44972,"depthRadius":3.6075,"seg":5,"x":-13.3875,"y":13.875,"z":-26.64625,"rx":-1.77425,"rz":1.13345},{"joint":"body","tile":"amber","op":"shell","w":8.605,"h":7.63,"d":7.7275,"x":4.1,"y":16.1,"z":-13.68,"spore":true},{"joint":"body","tile":"chitin","op":"cone","r":7.4,"h":27.46155,"depthRadius":8,"seg":6,"x":-15.59,"y":13.5,"z":-17.87,"rx":-1.41436,"rz":0.79376},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":26.21799,"depthRadius":5.4,"seg":5,"x":-14.645,"y":15.75,"z":-17.925,"rx":-1.42588,"rz":0.84959},{"joint":"body","tile":"bone","op":"cone","r":2.492,"h":18.65884,"depthRadius":3.293,"seg":5,"x":-24.045,"y":14.75,"z":-25.0215,"rx":-1.76215,"rz":1.13438},{"joint":"body","tile":"amber","op":"shell","w":7.942,"h":7.052,"d":7.141,"x":-8.3,"y":16.1,"z":-13.36,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":7.4,"h":25.21,"depthRadius":8,"seg":6,"x":-27.055,"y":14,"z":-16.785,"rx":-1.34596,"rz":0.7789},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":24.05947,"depthRadius":5.4,"seg":5,"x":-26.1525,"y":16.25,"z":-16.8825,"rx":-1.35125,"rz":0.83933},{"joint":"body","tile":"bone","op":"cone","r":2.254,"h":16.86857,"depthRadius":2.9785,"seg":5,"x":-34.7025,"y":15.625,"z":-23.39675,"rx":-1.74742,"rz":1.13543},{"joint":"body","tile":"amber","op":"shell","w":7.279,"h":6.474,"d":6.5545,"x":-20.7,"y":16.1,"z":-13.04,"spore":true},{"joint":"body","tile":"indigo","op":"shell","w":23,"h":12,"d":14,"x":-29,"y":17,"z":-7,"ry":-0.15,"rz":-0.23},{"joint":"body","tile":"violet","op":"cone","r":5,"h":24.10394,"depthRadius":6.4,"seg":6,"x":-40,"y":19,"z":-11.5,"rx":-1.15257,"rz":1.14988},{"joint":"body","tile":"bone","op":"cone","r":2.5,"h":16.09348,"depthRadius":2.3,"seg":6,"x":-46.5,"y":20.5,"z":-13.5,"rx":-1.03038,"rz":1.20004},{"joint":"body","tile":"edge","op":"cone","r":3.15,"h":22.58318,"depthRadius":4,"seg":5,"x":10.5,"y":20.5,"z":-13,"rx":-0.96007,"rz":0.99975},{"joint":"body","tile":"organ","op":"shell","w":12,"h":7,"d":6,"x":-32,"y":12,"z":-3.1,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":4.1,"h":15.37563,"depthRadius":3.8,"seg":5,"x":-38,"y":9.45,"z":-6.1,"rx":-1.90747,"rz":1.14457},{"joint":"body","tile":"edge","op":"cone","r":2.4,"h":15.9402,"depthRadius":2.2,"seg":5,"x":-41,"y":10.25,"z":-6.7,"rx":-1.90499,"rz":1.07226},{"joint":"body","tile":"gold","op":"shell","w":12,"h":7,"d":6,"x":-32,"y":12,"z":-7.45,"spore":true},{"joint":"body","tile":"violet","op":"cone","r":4.1,"h":18.34428,"depthRadius":3.8,"seg":5,"x":-39.25,"y":11.425,"z":-11.35,"rx":-1.33792,"rz":1.11854},{"joint":"body","tile":"edge","op":"cone","r":2.4,"h":18.85471,"depthRadius":2.2,"seg":5,"x":-42.25,"y":12.25,"z":-11.95,"rx":-1.40565,"rz":1.06567},{"joint":"body","tile":"organ","op":"shell","w":12,"h":7,"d":6,"x":-32,"y":12,"z":-11.8,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":4.1,"h":22.06354,"depthRadius":3.8,"seg":5,"x":-40.5,"y":13.4,"z":-16.6,"rx":-1.02732,"rz":1.03753},{"joint":"body","tile":"edge","op":"cone","r":2.4,"h":22.53641,"depthRadius":2.2,"seg":5,"x":-43.5,"y":14.25,"z":-17.2,"rx":-1.09977,"rz":1.00298},{"joint":"body","tile":"chitin","op":"shell","w":27,"h":15,"d":13,"x":24.5,"y":11.5,"z":9,"rz":-0.06},{"joint":"body","tile":"violet","op":"shell","w":22,"h":12,"d":14,"x":26,"y":14,"z":8,"ry":0.13,"rz":-0.3},{"joint":"body","tile":"amber","op":"shell","w":10,"h":3.8,"d":4.8,"x":32.4,"y":14.8,"z":11,"ry":0.46,"rz":-0.21},{"joint":"body","tile":"horn","op":"cyl","r":4.2,"h":10.48809,"depthRadius":4.3,"seg":6,"x":34,"y":9.5,"z":11.5,"rx":1.89255,"rz":-1.26452},{"joint":"body","tile":"bone","op":"cone","r":5,"h":18.41413,"depthRadius":4.3,"seg":7,"x":44.6,"y":11,"z":8.1,"rx":-1.19707,"rz":-0.93354},{"joint":"body","tile":"bone","op":"cone","r":2.6,"h":16.55295,"depthRadius":2.7,"seg":5,"x":36,"y":6.5,"z":4.5,"rx":-2.35619,"rz":-1.3116},{"joint":"body","tile":"chitin","op":"cone","r":7.4,"h":32.13019,"depthRadius":8,"seg":6,"x":7.34,"y":12.5,"z":20.04,"rx":1.52554,"rz":0.81219},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":30.69329,"depthRadius":5.4,"seg":5,"x":8.37,"y":14.75,"z":20.01,"rx":1.54583,"rz":0.85997},{"joint":"body","tile":"bone","op":"cone","r":2.968,"h":22.24106,"depthRadius":3.922,"seg":5,"x":-2.73,"y":13,"z":28.271,"rx":1.78436,"rz":1.13263},{"joint":"body","tile":"amber","op":"shell","w":9.268,"h":8.208,"d":8.314,"x":16.5,"y":16.1,"z":14,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":7.4,"h":29.77255,"depthRadius":8,"seg":6,"x":-4.125,"y":13,"z":18.955,"rx":1.47378,"rz":0.80447},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":28.43337,"depthRadius":5.4,"seg":5,"x":-3.1375,"y":15.25,"z":18.9675,"rx":1.49022,"rz":0.85607},{"joint":"body","tile":"bone","op":"cone","r":2.73,"h":20.44972,"depthRadius":3.6075,"seg":5,"x":-13.3875,"y":13.875,"z":26.64625,"rx":1.77425,"rz":1.13345},{"joint":"body","tile":"amber","op":"shell","w":8.605,"h":7.63,"d":7.7275,"x":4.1,"y":16.1,"z":13.68,"spore":true},{"joint":"body","tile":"chitin","op":"cone","r":7.4,"h":27.46155,"depthRadius":8,"seg":6,"x":-15.59,"y":13.5,"z":17.87,"rx":1.41436,"rz":0.79376},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":26.21799,"depthRadius":5.4,"seg":5,"x":-14.645,"y":15.75,"z":17.925,"rx":1.42588,"rz":0.84959},{"joint":"body","tile":"bone","op":"cone","r":2.492,"h":18.65884,"depthRadius":3.293,"seg":5,"x":-24.045,"y":14.75,"z":25.0215,"rx":1.76215,"rz":1.13438},{"joint":"body","tile":"amber","op":"shell","w":7.942,"h":7.052,"d":7.141,"x":-8.3,"y":16.1,"z":13.36,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":7.4,"h":25.21,"depthRadius":8,"seg":6,"x":-27.055,"y":14,"z":16.785,"rx":1.34596,"rz":0.7789},{"joint":"body","tile":"violet","op":"cone","r":5.9,"h":24.05947,"depthRadius":5.4,"seg":5,"x":-26.1525,"y":16.25,"z":16.8825,"rx":1.35125,"rz":0.83933},{"joint":"body","tile":"bone","op":"cone","r":2.254,"h":16.86857,"depthRadius":2.9785,"seg":5,"x":-34.7025,"y":15.625,"z":23.39675,"rx":1.74742,"rz":1.13543},{"joint":"body","tile":"amber","op":"shell","w":7.279,"h":6.474,"d":6.5545,"x":-20.7,"y":16.1,"z":13.04,"spore":true},{"joint":"body","tile":"indigo","op":"shell","w":23,"h":12,"d":14,"x":-29,"y":17,"z":7,"ry":0.15,"rz":-0.23},{"joint":"body","tile":"violet","op":"cone","r":5,"h":24.10394,"depthRadius":6.4,"seg":6,"x":-40,"y":19,"z":11.5,"rx":1.15257,"rz":1.14988},{"joint":"body","tile":"bone","op":"cone","r":2.5,"h":16.09348,"depthRadius":2.3,"seg":6,"x":-46.5,"y":20.5,"z":13.5,"rx":1.03038,"rz":1.20004},{"joint":"body","tile":"edge","op":"cone","r":3.15,"h":22.58318,"depthRadius":4,"seg":5,"x":10.5,"y":20.5,"z":13,"rx":0.96007,"rz":0.99975},{"joint":"body","tile":"organ","op":"shell","w":12,"h":7,"d":6,"x":-32,"y":12,"z":3.1,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":4.1,"h":15.37563,"depthRadius":3.8,"seg":5,"x":-38,"y":9.45,"z":6.1,"rx":1.90747,"rz":1.14457},{"joint":"body","tile":"edge","op":"cone","r":2.4,"h":15.9402,"depthRadius":2.2,"seg":5,"x":-41,"y":10.25,"z":6.7,"rx":1.90499,"rz":1.07226},{"joint":"body","tile":"gold","op":"shell","w":12,"h":7,"d":6,"x":-32,"y":12,"z":7.45,"spore":true},{"joint":"body","tile":"violet","op":"cone","r":4.1,"h":18.34428,"depthRadius":3.8,"seg":5,"x":-39.25,"y":11.425,"z":11.35,"rx":1.33792,"rz":1.11854},{"joint":"body","tile":"edge","op":"cone","r":2.4,"h":18.85471,"depthRadius":2.2,"seg":5,"x":-42.25,"y":12.25,"z":11.95,"rx":1.40565,"rz":1.06567},{"joint":"body","tile":"organ","op":"shell","w":12,"h":7,"d":6,"x":-32,"y":12,"z":11.8,"spore":true},{"joint":"body","tile":"indigo","op":"cone","r":4.1,"h":22.06354,"depthRadius":3.8,"seg":5,"x":-40.5,"y":13.4,"z":16.6,"rx":1.02732,"rz":1.03753},{"joint":"body","tile":"edge","op":"cone","r":2.4,"h":22.53641,"depthRadius":2.2,"seg":5,"x":-43.5,"y":14.25,"z":17.2,"rx":1.09977,"rz":1.00298}]}
+  const hull=new T.J(),shapes=new Map()
   hull.name='Voraxis Spore Ark'
-  const paint=[0x2e1645,0x783596,0xc07adc,0xffddb0,0xff7524,0x9f234c].map((color,i)=>
-    new T.t({color,flatShading:true,emissive:i===4?0xff4805:i===3?0x653722:0x21092b}))
-  function piece(parent,color,x,y,z,length,height,width,shape=shell){
-    const m=new T.v(shape,paint[color])
-    m.position.set(x,y,z)
-    m.scale.set(length,height,width)
-    parent.add(m)
-    return m
+  const paints=Object.fromEntries(Object.entries(recipe.tiles).map(([k,t])=>[k,new T.t({...t,flatShading:true})]))
+  for(const p of recipe.parts){
+    const m=new T.v(shapeFor(T,shapes,p),paints[p.tile])
+    m.position.set(p.x??0,p.y??0,p.z??0)
+    m.rotation.set(p.rx??0,p.ry??0,p.rz??0)
+    if(p.op==='shell')m.scale.set(p.w/2,p.h/2,p.d/2)
+    else m.scale.set(p.r,p.h,p.depthRadius??p.r)
+    if(p.spore)m.name='spore'
+    hull.add(m)
   }
-  // A cone normally points up. Aim it between two local points instead,
-  // so changing the endpoint also changes the length and angle of a tusk.
-  function spine(parent,color,r,x,y,z,a,b,c){
-    const tip=new T.V(a-x,b-y,c-z)
-    const m=piece(parent,color,(x+a)/2,(y+b)/2,(z+c)/2,r,tip.length(),r,horn)
-    m.quaternion.setFromUnitVectors(new T.V(0,1,0),tip.normalize())
-  }
-  piece(hull,0,-3,12,0,39,10,14)
-  piece(hull,5,-21,12,0,19,11,15)
-  for(let i=0;i<7;i++){
-    const x=26-i*9,r=1-.032*(i-3)**2
-    piece(hull,1,x,15,0,9,10*r,17*r).rotation.z=-.27
-    piece(hull,2,x-3,17,0,4,9*r,15*r).rotation.z=-.35
-    spine(hull,3,2.3,x,21*r,0,x-10,29*r,0)
-  }
-  for(const side of [-1,1]){
-    // Mirrored scythes frame the mouth. Rows of smaller amber sacs mark
-    // the joints between chitin plates, like the Broodmother on the ground.
-    piece(hull,1,26,12,side*9,13,7,7)
-    spine(hull,3,5,31,12,side*10,52,14,side*4)
-    piece(hull,4,33,16,side*9,4,2,2)
-    for(let i=0;i<5;i++){
-      const x=15-i*10,z=side*(14-i*.55)
-      spine(hull,1,5,x,12,z,x-13,10,z+side*(15-i))
-      spine(hull,3,2,x-8,11,z+side*9,x-18,9,z+side*(16-i))
-      piece(hull,4,x,15,z,3,3,3).name='spore'
-    }
-    for(let i=0;i<3;i++){
-      const z=side*(4+i*4)
-      piece(hull,4,-34,12,z,6,3,3).name='spore'
-      spine(hull,2,2.7,-33,10,z,-52+i*3,8+i*3,z+side*6)
-    }
-  }
-  piece(hull,4,35,12,0,5,4,5).name='spore'
   return hull
 }
 function arkView(T){

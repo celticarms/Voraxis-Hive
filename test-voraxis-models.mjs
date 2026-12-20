@@ -1,6 +1,7 @@
 // Run from a checkout with Node 24. Give the installed app.asar as the
 // first argument and optionally an older release's main.js as the second.
-// Without an older build, compare the JSON to the built-in rescue models.
+// Compare the validated full-detail JSON with the raw artist recipes.
+// The built-in rescue shapes still get a separate missing-file test.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const disk=readFileSync(process.argv[2]||'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
@@ -14,13 +15,17 @@ const T=await moduleFrom(disk.subarray(start,start+entry.size))
 const url=new URL('./local.voraxis/',import.meta.url)
 const script=readFileSync(new URL('main.js',url),'utf8')
 const current=await moduleFrom(script+'\nexport {Brood,Swarm,GpuBrood,broodGPU,types,creatureFiles}')
-const legacy=await moduleFrom((process.argv[3]?readFileSync(process.argv[3],'utf8'):script)+'\nexport {Brood}')
+const legacy=await moduleFrom((process.argv[3]?readFileSync(process.argv[3],'utf8'):script)+'\nexport {Brood,creatureModels}')
 const {Brood,Swarm,types,creatureFiles,loadCreatureModels,checkCreatureModel}=current
 const files=new Map()
 for(const name of Object.values(creatureFiles)){
   const path='models/'+name+'.json'
   files.set(path,JSON.parse(readFileSync(new URL(path,url),'utf8')))
 }
+// Use an independent module and bypass the loader for the reference.
+// This catches dropped parts or changed transforms during validation.
+for(const [id,name] of Object.entries(creatureFiles))
+  legacy.creatureModels.set(id,structuredClone(files.get('models/'+name+'.json')))
 assert.deepEqual(Object.keys(creatureFiles).sort(),Object.keys(types).sort())
 const warnings=[]
 async function load(change=()=>{}){
@@ -122,7 +127,7 @@ for(const atk of [0,.42]){
 const mother=new Brood(new T.J(),T,'vxMother'),queen=mother.alloc()
 for(const vxCrowned of [true,false,true]){
   mother.put(queen,{...actor('vxMother'),vxCrowned},true)
-  assert.equal(queen.variants.length,2)
+  assert.equal(queen.variants.length,6)
   for(const {mesh,hive} of queen.variants)assert.equal(mesh.visible,vxCrowned===hive)
 }
 for(const rig of [regular,group,mother]){
@@ -219,7 +224,7 @@ for(const artist of [false,true]){
   assert.equal(seen.size,attrs.position.count)
   if(!artist){
     assert.equal(corner/3,880)
-    assert.equal(attrs.position.count,656)
+    assert.equal(attrs.position.count,924)
   }
   let disposed=0
   for(const n of [2,760]){

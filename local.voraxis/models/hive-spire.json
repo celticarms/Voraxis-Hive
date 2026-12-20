@@ -2,39 +2,77 @@
   "id": "local.voraxis:vxCore",
   "name": "Voraxis Hive Spire",
   "tiles": {
-    "chitin": { "color": "#321d49", "emissive": "#351953" },
-    "violet": { "color": "#8747ae", "emissive": "#8039ac" },
-    "bone": { "color": "#ffe0ad", "emissive": "#b19470" },
-    "muscle": { "color": "#b72d52", "emissive": "#842142" },
-    "amber": { "color": "#ff922b", "emissive": "#ff740c" }
+    "void": {
+      "color": "#170f29",
+      "emissive": "#080510"
+    },
+    "blood": {
+      "color": "#962348",
+      "emissive": "#390a21"
+    },
+    "sinew": {
+      "color": "#ea445f",
+      "emissive": "#af0921"
+    },
+    "amber": {
+      "color": "#ff961c",
+      "emissive": "#ff4c02"
+    },
+    "indigo": {
+      "color": "#4c286e",
+      "emissive": "#220838"
+    },
+    "chitin": {
+      "color": "#302047",
+      "emissive": "#190b26"
+    },
+    "violet": {
+      "color": "#8241ae",
+      "emissive": "#391258"
+    },
+    "bone": {
+      "color": "#f6d6ae",
+      "emissive": "#4f301c"
+    },
+    "organ": {
+      "color": "#ff6727",
+      "emissive": "#df2609"
+    }
   },
   "parts": [
-    { "joint": "body", "op": "shell", "tile": "chitin", "w": 2.9, "h": 1.16, "d": 2.9, "x": 0, "y": -0.48, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "muscle", "w": 1.6, "h": 2.24, "d": 1.6, "x": 0, "y": 0.16, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 1.06, "h": 1.28, "d": 1.06, "x": 0, "y": 1, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0, "y": 0, "z": 0.8 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0, "y": 0.85, "z": 0.88, "rx": -0.27 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0, "y": -0.15, "z": 1.15 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0.565685425, "y": 0, "z": 0.565685425 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0.622253967, "y": 0.85, "z": 0.622253967, "rx": -0.190918831, "rz": 0.190918831 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0.813172798, "y": -0.15, "z": 0.813172798 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0.8, "y": 0, "z": 0 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0.88, "y": 0.85, "z": 0, "rx": 0, "rz": 0.27 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 1.15, "y": -0.15, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0.565685425, "y": 0, "z": -0.565685425 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0.622253967, "y": 0.85, "z": -0.622253967, "rx": 0.190918831, "rz": 0.190918831 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0.813172798, "y": -0.15, "z": -0.813172798 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": 0, "y": 0, "z": -0.8 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": 0, "y": 0.85, "z": -0.88, "rx": 0.27, "rz": 0 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": 0, "y": -0.15, "z": -1.15 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": -0.565685425, "y": 0, "z": -0.565685425 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": -0.622253967, "y": 0.85, "z": -0.622253967, "rx": 0.190918831, "rz": -0.190918831 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": -0.813172798, "y": -0.15, "z": -0.813172798 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": -0.8, "y": 0, "z": 0 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": -0.88, "y": 0.85, "z": 0, "rx": 0, "rz": -0.27 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": -1.15, "y": -0.15, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "violet", "w": 0.78, "h": 1.52, "d": 0.78, "x": -0.565685425, "y": 0, "z": 0.565685425 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.21, "h": 1.5, "x": -0.622253967, "y": 0.85, "z": 0.622253967, "rx": -0.190918831, "rz": -0.190918831 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.3, "h": 0.38, "d": 0.3, "x": -0.813172798, "y": -0.15, "z": 0.813172798 }
+    {"joint":"body","tile":"void","op":"shell","w":2.75,"h":1.12,"d":2.75,"y":-0.462},
+    {"joint":"body","tile":"blood","op":"shell","w":1.91,"h":1.865,"d":1.91,"y":0.108},
+    {"joint":"body","tile":"sinew","op":"shell","w":1.364,"h":1.669,"d":1.364,"y":0.606},
+    {"joint":"body","tile":"amber","op":"shell","w":1.021,"h":1.149,"d":1.021,"y":1.086},
+    {"joint":"body","tile":"indigo","op":"shell","w":0.724,"h":1.562,"d":0.827,"x":0.14956,"y":0.075,"z":0.87126,"ry":-1.4008,"rz":-0.124},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.351,"h":1.19756,"depthRadius":0.317,"seg":5,"x":0.45403,"y":-0.3525,"z":1.02165,"rx":2.45652,"rz":-0.58918},
+    {"joint":"body","tile":"violet","op":"cone","r":0.322,"h":1.12045,"depthRadius":0.317,"seg":5,"x":0.19815,"y":0.561,"z":1.03096,"rx":0.18812,"rz":-0.06989},
+    {"joint":"body","tile":"bone","op":"cone","r":0.196,"h":1.26671,"depthRadius":0.191,"seg":6,"x":0.1768,"y":1.147,"z":0.80849,"rx":-0.33568,"rz":-0.00348},
+    {"joint":"body","tile":"organ","op":"shell","w":0.184,"h":0.338,"d":0.253,"x":0.20353,"y":0.09,"z":1.18566,"ry":-1.4008,"rz":-0.107},
+    {"joint":"body","tile":"violet","op":"shell","w":0.724,"h":1.562,"d":0.827,"x":0.82931,"y":0.075,"z":0.30611,"ry":-0.3536,"rz":-0.124},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.351,"h":1.19756,"depthRadius":0.317,"seg":5,"x":1.11179,"y":-0.3525,"z":0.11762,"rx":-2.81482,"rz":-0.82333},
+    {"joint":"body","tile":"violet","op":"cone","r":0.322,"h":0.84687,"depthRadius":0.317,"seg":5,"x":1.02991,"y":0.4075,"z":0.35637,"rx":0.07789,"rz":-0.35724},
+    {"joint":"body","tile":"bone","op":"cone","r":0.196,"h":0.73826,"depthRadius":0.191,"seg":6,"x":0.89072,"y":0.9005,"z":0.27544,"rx":-0.22897,"rz":0.21133},
+    {"joint":"body","tile":"organ","op":"shell","w":0.184,"h":0.338,"d":0.253,"x":1.12857,"y":0.09,"z":0.41657,"ry":-0.3536,"rz":-0.107},
+    {"joint":"body","tile":"indigo","op":"shell","w":0.724,"h":1.562,"d":0.827,"x":0.67975,"y":0.075,"z":-0.56515,"ry":0.6936,"rz":-0.124},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.351,"h":1.19756,"depthRadius":0.317,"seg":5,"x":0.65776,"y":-0.3525,"z":-0.90403,"rx":-2.28396,"rz":-0.17869},
+    {"joint":"body","tile":"violet","op":"cone","r":0.322,"h":1.12045,"depthRadius":0.317,"seg":5,"x":0.79376,"y":0.561,"z":-0.68709,"rx":-0.15563,"rz":-0.12699},
+    {"joint":"body","tile":"bone","op":"cone","r":0.196,"h":1.26671,"depthRadius":0.191,"seg":6,"x":0.61177,"y":1.147,"z":-0.55736,"rx":0.1696,"rz":0.29111},
+    {"joint":"body","tile":"organ","op":"shell","w":0.184,"h":0.338,"d":0.253,"x":0.92505,"y":0.09,"z":-0.76909,"ry":0.6936,"rz":-0.107},
+    {"joint":"body","tile":"violet","op":"shell","w":0.724,"h":1.562,"d":0.827,"x":-0.14956,"y":0.075,"z":-0.87126,"ry":1.7408,"rz":-0.124},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.351,"h":1.19756,"depthRadius":0.317,"seg":5,"x":-0.45403,"y":-0.3525,"z":-1.02165,"rx":-2.45652,"rz":0.58918},
+    {"joint":"body","tile":"violet","op":"cone","r":0.322,"h":0.84687,"depthRadius":0.317,"seg":5,"x":-0.20633,"y":0.4075,"z":-1.07012,"rx":-0.34843,"rz":0.11195},
+    {"joint":"body","tile":"bone","op":"cone","r":0.196,"h":0.73826,"depthRadius":0.191,"seg":6,"x":-0.20683,"y":0.9005,"z":-0.90911,"rx":0.29814,"rz":0.08742},
+    {"joint":"body","tile":"organ","op":"shell","w":0.184,"h":0.338,"d":0.253,"x":-0.20353,"y":0.09,"z":-1.18566,"ry":1.7408,"rz":-0.107},
+    {"joint":"body","tile":"indigo","op":"shell","w":0.724,"h":1.562,"d":0.827,"x":-0.82931,"y":0.075,"z":-0.30611,"ry":2.78799,"rz":-0.124},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.351,"h":1.19756,"depthRadius":0.317,"seg":5,"x":-1.11179,"y":-0.3525,"z":-0.11762,"rx":2.81482,"rz":0.82333},
+    {"joint":"body","tile":"violet","op":"cone","r":0.322,"h":1.12045,"depthRadius":0.317,"seg":5,"x":-0.99192,"y":0.561,"z":-0.34388,"rx":-0.03346,"rz":0.19776},
+    {"joint":"body","tile":"bone","op":"cone","r":0.196,"h":1.26671,"depthRadius":0.191,"seg":6,"x":-0.78858,"y":1.147,"z":-0.25113,"rx":0.1758,"rz":-0.28748},
+    {"joint":"body","tile":"organ","op":"shell","w":0.184,"h":0.338,"d":0.253,"x":-1.12857,"y":0.09,"z":-0.41657,"ry":2.78799,"rz":-0.107},
+    {"joint":"body","tile":"violet","op":"shell","w":0.724,"h":1.562,"d":0.827,"x":-0.67975,"y":0.075,"z":0.56515,"ry":3.83519,"rz":-0.124},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.351,"h":1.19756,"depthRadius":0.317,"seg":5,"x":-0.65776,"y":-0.3525,"z":0.90403,"rx":2.28396,"rz":0.17869},
+    {"joint":"body","tile":"violet","op":"cone","r":0.322,"h":0.84687,"depthRadius":0.317,"seg":5,"x":-0.82358,"y":0.4075,"z":0.71375,"rx":0.27783,"rz":0.24028},
+    {"joint":"body","tile":"bone","op":"cone","r":0.196,"h":0.73826,"depthRadius":0.191,"seg":6,"x":-0.6839,"y":0.9005,"z":0.63367,"rx":-0.07411,"rz":-0.30163},
+    {"joint":"body","tile":"organ","op":"shell","w":0.184,"h":0.338,"d":0.253,"x":-0.92505,"y":0.09,"z":0.76909,"ry":3.83519,"rz":-0.107}
   ]
 }

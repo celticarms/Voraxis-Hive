@@ -1,6 +1,38 @@
-# Voraxis Hive 1.0.12 test notes
+# Voraxis Hive 1.0.13 test notes
 
-The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261220.0734.e231ebc4` with game module `6XlmGVVQ`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.12/Voraxis-Hive-1.0.12.zip) contains the manifest, game script, ship registry, field guide, ten JSON models, the editing guide and the Workshop preview. Tests and their input saves stay outside that ZIP.
+The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261220.0734.e231ebc4` with game module `6XlmGVVQ`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.13/Voraxis-Hive-1.0.13.zip) contains the manifest, game script, ship registry, field guide, ten JSON models, the editing guide and the Workshop preview. Tests and their input saves stay outside that ZIP.
+
+## Eldeth on Ironclad at 4× in 1.0.13
+
+We tested the full-detail models and the release game script on an isolated copy of an existing Hive World campaign. The tests used the 1.0.12 manifest before the version bump. Only the release manifest and field guide changed in the player folder afterward. The ship and all ten JSON models are included. Beyond Mk III is optional and ships separately. Live co-op remains untested.
+
+### Release checks
+
+On the installed build, the startup checks passed for preload links, resource history, fallback loading and denied code permission. We also tested campaign upgrades, redeployment, shields, swarm placement, direct pursuit and Spore Ark combat. All 11 GPU animation cases passed on D3D11 WARP and Vulkan SwiftShader using the [renderer-specific tolerances](docs/gpu-animation.md). Their maximum absolute errors were 0.00000406 and 0.00117725 respectively, rounded up.
+
+### Scout routing
+
+Three pairs of fresh launches used the same checkpoint, a fixed camera and six damage-protected soldiers with ordinary rifles. Each opening contained 760 Skitterlings and 16 Riftclaws at matching scout coordinates. Each sample ran for 18 game seconds after the first render of the wave. Each launch counted equally. With the same full-detail models in both groups, the average rose from 90.7 to 105.9 FPS. Frames over 50 ms fell from eight to zero. In a separate diagnostic pair, main-thread pathfinding fallbacks in the first game second fell from 462 to zero. These measurements cover the opening rush only.
+
+### Nine-wave defense
+
+We replayed the unlocked assault with normal health, six Atlas suits, five Mk V plasma rifles and one Mk V minigun from Beyond Mk III 0.8.3 in Enhanced mode. Orbital raids were enabled. The original squad went down on wave three. A second run with 18 generators, a prebuilt perimeter and support reached wave nine with a power shortage. Three soldiers were still up a minute into that wave.
+
+The table covers the last run with 25 generators. The test staged 3,961 supplies of completed defenses and facilities before the attack, including 14 cannon turrets and 16 mortar turrets. The game handled combat, air support, orbital strikes and resupply. All six soldiers survived and defeated the 12,000 HP Hive Broodmother 65.2 game seconds into wave nine.
+
+| Wave | Arrivals | Average FPS | 95th percentile (ms) | Worst frame (ms) | Frames over 50 ms | Standing |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 776 | 36.1 | 63.9 | 82.9 | 27 | 6/6 |
+| 2 | 64 | 91.4 | 17.6 | 47.3 | 0 | 6/6 |
+| 3 | 68 | 101.3 | 14.7 | 39.4 | 0 | 6/6 |
+| 4 | 776 | 45.2 | 38.9 | 64.7 | 6 | 6/6 |
+| 5 | 64 | 58.4 | 37.8 | 71.9 | 7 | 6/6 |
+| 6 | 68 | 85.9 | 18.8 | 69.4 | 1 | 6/6 |
+| 7 | 776 | 35.2 | 52.4 | 65.5 | 12 | 6/6 |
+| 8 | 64 | 68.0 | 27.4 | 58.5 | 2 | 6/6 |
+| 9 | 13 | 58.1 | 28.6 | 92.5 | 7 | 6/6 |
+
+The game averaged 65.8 FPS at an effective 3.93× over 260.2 game seconds. We timed frames between game renders at 1904 × 1071 and excluded paused frames during a contact alert. Each row covers the time until the next wave or the boss kill. Counts show new arrivals at the wave announcement. We saw 62 frames longer than 50 ms during active play. The test cannot separate the remaining engine, mod and rendering costs. The three combat runs used different defenses and are individual observations.
 
 ## Live compatibility check in 1.0.12
 

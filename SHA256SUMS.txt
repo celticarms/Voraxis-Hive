@@ -29,3 +29,4 @@ b82557f0a83bee6676fb8ae75c1b3966c85ecb7c3f9b3b3b6faa64e543e1cec9  Voraxis-Hive-0
 c8d46d695ecc03eaed2fec102d17877da102bc89e90713a85d8cbfc8d2b1abff  Voraxis-Hive-1.0.10.zip
 ccd11e3409aa8f968c3ba7c53c0f8dafbdda29325009cbd4c76040eda58d6715  Voraxis-Hive-1.0.11.zip
 ffa24e3ec241fd19c53cfcb7a55cfee9f1b3eb862914051f32333c262575c54a  Voraxis-Hive-1.0.12.zip
+cff4b647289d06a163a8c0cef23337dace5222382c2dede911044c55408b4291  Voraxis-Hive-1.0.13.zip

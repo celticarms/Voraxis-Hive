@@ -2,27 +2,56 @@
   "id": "local.voraxis:vxLance",
   "name": "Hive Lance",
   "tiles": {
-    "chitin": { "color": "#321d49", "emissive": "#351953" },
-    "violet": { "color": "#8747ae", "emissive": "#8039ac" },
-    "bone": { "color": "#ffe0ad", "emissive": "#b19470" },
-    "muscle": { "color": "#b72d52", "emissive": "#842142" },
-    "amber": { "color": "#ff922b", "emissive": "#ff740c" }
+    "void": {
+      "color": "#170f29",
+      "emissive": "#080510"
+    },
+    "indigo": {
+      "color": "#4c286e",
+      "emissive": "#220838"
+    },
+    "bolt": {
+      "color": "#f3b8ff",
+      "emissive": "#e987ff"
+    },
+    "chitin": {
+      "color": "#302047",
+      "emissive": "#190b26"
+    },
+    "violet": {
+      "color": "#8241ae",
+      "emissive": "#391258"
+    },
+    "bone": {
+      "color": "#f6d6ae",
+      "emissive": "#4f301c"
+    },
+    "edge": {
+      "color": "#c282ec",
+      "emissive": "#552273"
+    }
   },
   "parts": [
-    { "joint": "body", "op": "shell", "tile": "chitin", "w": 1.88, "h": 1.12, "d": 1.88, "x": 0, "y": -0.25, "z": 0 },
-    { "joint": "body", "op": "shell", "tile": "muscle", "w": 0.82, "h": 2.3, "d": 0.82, "x": 0, "y": 0.55, "z": 0 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0, "y": 0, "z": 0.58, "rx": -0.44 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0, "y": 1.4, "z": 0.31, "rx": 0.13 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0.502294734, "y": 0, "z": 0.29, "rx": -0.22, "rz": 0.381051178 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0.268467875, "y": 1.4, "z": 0.155, "rx": 0.065, "rz": -0.112583302 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0.502294734, "y": 0, "z": -0.29, "rx": 0.22, "rz": 0.381051178 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0.268467875, "y": 1.4, "z": -0.155, "rx": -0.065, "rz": -0.112583302 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": 0, "y": 0, "z": -0.58, "rx": 0.44, "rz": 0 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": 0, "y": 1.4, "z": -0.31, "rx": -0.13, "rz": 0 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": -0.502294734, "y": 0, "z": -0.29, "rx": 0.22, "rz": -0.381051178 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": -0.268467875, "y": 1.4, "z": -0.155, "rx": -0.065, "rz": 0.112583302 },
-    { "joint": "body", "op": "cone", "tile": "violet", "r": 0.29, "h": 0.95, "x": -0.502294734, "y": 0, "z": 0.29, "rx": -0.22, "rz": -0.381051178 },
-    { "joint": "body", "op": "cone", "tile": "bone", "r": 0.17, "h": 1.65, "x": -0.268467875, "y": 1.4, "z": 0.155, "rx": 0.065, "rz": 0.112583302 },
-    { "joint": "body", "op": "shell", "tile": "amber", "w": 0.48, "h": 1.3, "d": 0.48, "x": 0, "y": 1.51, "z": 0 }
+    {"joint":"body","tile":"void","op":"shell","w":1.862,"h":1.134,"d":1.862,"y":-0.323},
+    {"joint":"body","tile":"indigo","op":"shell","w":0.971,"h":1.876,"d":0.971,"y":0.233},
+    {"joint":"body","tile":"bolt","op":"shell","w":0.472,"h":1.814,"d":0.472,"y":1.317},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.274,"h":1.21795,"depthRadius":0.273,"seg":4,"x":-0.05017,"y":-0.266,"z":0.68218,"rx":2.48065,"rz":0.14048},
+    {"joint":"body","tile":"violet","op":"cone","r":0.31,"h":1.29034,"depthRadius":0.307,"seg":4,"x":0.11724,"y":0.461,"z":0.63024,"rx":0.26186,"rz":-0.10098},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.219,"h":1.0659,"depthRadius":0.214,"seg":4,"x":0.11523,"y":0.943,"z":0.56818,"rx":0.29922,"rz":-0.12955},
+    {"joint":"body","tile":"bone","op":"cone","r":0.148,"h":1.40141,"depthRadius":0.15,"seg":4,"x":0.10538,"y":1.514,"z":0.46174,"rx":-0.14824,"rz":-0.00777},
+    {"joint":"body","tile":"edge","op":"cone","r":0.164,"h":1.09233,"depthRadius":0.18,"seg":4,"x":-0.0218,"y":0.937,"z":0.74391,"rx":0.43213,"rz":0.16769},
+    {"joint":"body","tile":"violet","op":"cone","r":0.193,"h":0.71591,"depthRadius":0.225,"seg":4,"x":0.60911,"y":-0.0855,"z":0.16908,"rx":3.10256,"rz":-0.75496},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.274,"h":1.21795,"depthRadius":0.273,"seg":4,"x":0.61587,"y":-0.266,"z":-0.29764,"rx":-2.91204,"rz":-0.63899},
+    {"joint":"body","tile":"violet","op":"cone","r":0.31,"h":1.29034,"depthRadius":0.307,"seg":4,"x":0.48719,"y":0.461,"z":-0.41665,"rx":-0.22118,"rz":-0.17351},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.219,"h":1.0659,"depthRadius":0.214,"seg":4,"x":0.43444,"y":0.943,"z":-0.38389,"rx":-0.26587,"rz":-0.18968},
+    {"joint":"body","tile":"bone","op":"cone","r":0.148,"h":1.40141,"depthRadius":0.15,"seg":4,"x":0.34719,"y":1.514,"z":-0.32213,"rx":0.06777,"rz":0.13217},
+    {"joint":"body","tile":"edge","op":"cone","r":0.164,"h":1.09233,"depthRadius":0.18,"seg":4,"x":0.65515,"y":0.937,"z":-0.35307,"rx":-0.06905,"rz":-0.45679},
+    {"joint":"body","tile":"violet","op":"cone","r":0.193,"h":0.71591,"depthRadius":0.225,"seg":4,"x":-0.15813,"y":-0.0855,"z":-0.61204,"rx":-2.44587,"rz":0.32364},
+    {"joint":"body","tile":"chitin","op":"cone","r":0.274,"h":1.21795,"depthRadius":0.273,"seg":4,"x":-0.5657,"y":-0.266,"z":-0.38454,"rx":-2.64342,"rz":0.47392},
+    {"joint":"body","tile":"violet","op":"cone","r":0.31,"h":1.29034,"depthRadius":0.307,"seg":4,"x":-0.60442,"y":0.461,"z":-0.21359,"rx":-0.04313,"rz":0.27698},
+    {"joint":"body","tile":"indigo","op":"cone","r":0.219,"h":1.0659,"depthRadius":0.214,"seg":4,"x":-0.54968,"y":0.943,"z":-0.18429,"rx":-0.03615,"rz":0.32334},
+    {"joint":"body","tile":"bone","op":"cone","r":0.148,"h":1.40141,"depthRadius":0.15,"seg":4,"x":-0.45257,"y":1.514,"z":-0.13961,"rx":0.08129,"rz":-0.12435},
+    {"joint":"body","tile":"edge","op":"cone","r":0.164,"h":1.09233,"depthRadius":0.18,"seg":4,"x":-0.63334,"y":0.937,"z":-0.39084,"rx":-0.37363,"rz":0.27771},
+    {"joint":"body","tile":"violet","op":"cone","r":0.193,"h":0.71591,"depthRadius":0.225,"seg":4,"x":-0.45098,"y":-0.0855,"z":0.44296,"rx":2.46933,"rz":0.37605}
   ]
 }
