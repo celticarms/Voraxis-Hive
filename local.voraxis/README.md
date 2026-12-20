@@ -1,4 +1,8 @@
-# Voraxis Hive 1.0.10
+# Voraxis Hive 1.0.11
+
+By **celticarms** · [GitHub](https://github.com/celticarms/Voraxis-Hive) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
+
+All ten editable models now animate on the GPU on supported builds, including Skyreavers and both Broodmothers. Swarm sizes, combat stats and campaign timers are unchanged. [See the Eldeth test results](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.11/docs/gpu-animation.md).
 
 **Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Share feedback on GitHub](https://github.com/celticarms/Voraxis-Hive/issues/new) or in the [Workshop comments](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106).
 
@@ -7,7 +11,7 @@
 ## Install or update on Windows
 
 1. Back up your campaign and close Dropnauts. For an update, move your old `local.voraxis` folder out of the mods directory.
-2. Extract `Voraxis-Hive-1.0.10.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
+2. Extract `Voraxis-Hive-1.0.11.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
 3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Select **Reload mods**.
 4. Open a campaign and press **Ctrl+Shift+H** to check your tracker. Beyond Mk III is optional.
 
@@ -33,13 +37,15 @@ When your ship reaches an infested planet, check the arrival warning for air def
 
 While you are on site, the Hive warns you at three minutes of food remaining at the current deficit, at ten supplies, and when either store runs out. After a shortage, the warnings reset when food covers more than four minutes or production catches up, and when supplies climb above 15.
 
-### Campaign difficulty
+### How the Hive draws a swarm
 
-A vertex shader moves the head, feet, body and tail of each visible Skitterling. The stock model now shares matching vertices within each piece, keeping all 880 triangles and all 35 pieces. Ground swarms also send only the visible portion of their animation buffers to the GPU where supported. Combat, visibility, health bars and swarm sizes are unchanged. Sections 8 and 8a of `main.js` explain both rendering paths.
+On supported builds, the GPU animates all ten JSON models. That includes the two Broodmother forms, Skyreaver wings, Spinecaster shots and the three rooted structures. Wildlife shares a mesh per species. Army units and drones keep their own movement and timing. Combat, visibility, health bars and swarm sizes are unchanged. Sections 8 and 8a of `main.js` explain how the CPU and GPU use the same joints.
 
-This experiment uses private Three.js shader hooks checked on the Windows build listed above. If the renderer, library version or required shader layout differs, the swarm uses its previous CPU animation. Frame rates can still drop during a large attack.
+This experiment uses private Three.js shader hooks checked offline against the Windows build listed above. If the renderer, library version or required shader layout differs, the Hive uses its previous CPU animation. Frame rates can still drop during a large attack.
 
 When the game queues a Skitterling's route, the Hive checks once for a clear walk to its target's grid cell. Blocked paths, weighted terrain, moving targets and routes between map sections stay in the game's pathfinder. A clear route can bring a scout into contact sooner. No creatures are removed or held back to improve frame rate. This optimization depends on the tested build's private path queue.
+
+### Campaign difficulty
 
 Open **Ctrl+Shift+H** to see the campaign's swarm size and creature bonuses. Each step doubles the mobile creatures in a group. Their health and attack damage rise by ten percentage points per step. The numbers below are for one scout wave.
 

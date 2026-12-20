@@ -1,22 +1,25 @@
-# Voraxis Hive 1.0.10
+# Voraxis Hive 1.0.11
 
-**Balance passes are ongoing.** Ironclad can overrun a fortified base even with endgame equipment. [Tell us how your squad fared](https://github.com/celticarms/Voraxis-Hive/issues/new) and include the difficulty, infestation stage and loadout.
+By **celticarms** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
 
-## What's new since 1.0.6
+## GPU animation for the whole Hive
 
-- **Build your own creatures.** Edit the ten JSON models to change shapes and colours. Parts follow the existing animation joints, so a new horn follows the bite without changing combat. [Try the eye-colour and horn examples](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/local.voraxis/models/README.md).
-- **Skitterlings animate on the GPU** on the tested Windows build. Their models share matching vertices while keeping all 35 pieces, 880 triangles and moving shadows. The swarm sizes are unchanged.
-- **Scouts can reach the squad sooner.** They take a direct route when the way is clear. Blocked routes still use the game's navigation system.
-- **Creature health bars follow the game settings.** The Hive respects fog and the Auto and Always display options.
+All ten editable models now animate on the GPU on supported builds. Watch Skyreavers bank, Spinecasters fire quills and the Hive Broodmother move her crown as she strikes. The same animation also moves their shadows. The original CPU animation remains available as a fallback.
 
-In two pairs of Ironclad replays, the GPU took about 44% less time to draw groups of 500 or more visible Skitterlings compared with the 1.0.9 test build. The game averaged about 66 FPS on both builds after loading settled. [Short stalls can still happen after loading](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/docs/rendering-1.0.10.md).
+Swarm sizes, combat stats, campaign timers and the JSON editing format are unchanged.
+
+**Performance on Eldeth.** Across four staged Ironclad replays at 4×, the mixed swarm averaged 69.1 FPS on 1.0.11 and 52.5 FPS on 1.0.10. The longest frame rose from 142 to 187 ms. Brief stalls remain under investigation. [See the lineup, test setup and results](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.11/docs/gpu-animation.md).
+
+**Balance passes are ongoing.** Tell us your difficulty, infestation stage and squad gear when you [share feedback](https://github.com/celticarms/Voraxis-Hive/issues/new).
 
 ## Updating
 
-Back up your campaign and any custom models. Choose [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) or the [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.10/Voraxis-Hive-1.0.10.zip). Keep one copy installed. For a manual update, close Dropnauts, move the old folder outside `mods` and extract the ZIP into `%APPDATA%\Dropnauts\mods`. Keep the entire `models` folder. In **Mods**, enable Voraxis Hive, approve **Run Code** for the updated files and select **Reload mods**. Beyond Mk III is optional and distributed separately.
+Back up your save and custom models. Choose the [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) or [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.11/Voraxis-Hive-1.0.11.zip). Keep just one copy installed. A manual copy takes priority over Workshop updates.
 
-Tested in single-player on Dropnauts for Windows `0.1.0+20261219.0438.0bd3b852`. Live co-op remains untested. Keep a pre-mod save if you plan to remove the faction.
+For a manual install, close Dropnauts, move the old folder outside `mods` and extract the ZIP into `%APPDATA%\Dropnauts\mods`. Keep the entire `models` folder. Enable Voraxis Hive in **Mods**, approve **Run Code** for this version and select **Reload mods**. Beyond Mk III is optional and distributed separately.
 
-**Looking for a graphic designer (GD) or 3D artist** to help update the creatures and Spore Ark. [Share your portfolio and the model you’d like to work on](https://github.com/celticarms/Voraxis-Hive/issues/new).
+Tested in single-player on Dropnauts for Windows `0.1.0+20261219.0438.0bd3b852`. Live co-op remains untested.
 
-[Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/local.voraxis/README.md) · [Tests and limitations](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.10/TESTING.md)
+**Looking for a graphic designer (GD) or 3D artist** to update the creatures and Spore Ark. [Share your portfolio and the model you’d like to work on](https://github.com/celticarms/Voraxis-Hive/issues/new).
+
+[Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.11/local.voraxis/README.md) · [Model editing guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.11/local.voraxis/models/README.md) · [Tests and limitations](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.11/TESTING.md)

@@ -21,6 +21,7 @@ const s=source('boot-')
 const wildlife=s.match(/([\w$]+) as zs,/)[1]
 assert(s.includes(wildlife+'={wildDog:') && s.includes('window.__sys[e.name]=e'))
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
+const webgl={renderer:{isWebGLRenderer:true,capabilities:{isWebGL2:true}}}
 const species={wildDog:vm.runInNewContext('('+s.split(wildlife+'={wildDog:')[1].split(',wildBoar:')[0]+')')}
 // The Hive's private wave recipes use short names. At the boundary with
 // Dropnauts each species and its rig must share the same mod-qualified ID.
@@ -654,6 +655,12 @@ const hives=()=>c.factions[key].brood.worlds
  assert(!sys.airThreats(game,craft))
  assert(!game.drones.some(a=>a.alive))
  assert(!list.some(a=>a.alive))
+ // Rebuild the flyer with the GPU path. Flight calls sync directly,
+ // so waiting for wildlife.flush() would leave the wings stationary.
+ const wingId=spId('vxSkyreaver')
+ wild.rigs.get(wingId).dispose()
+ wild.rigs.delete(wingId)
+ game.pr=webgl
  for(const [preset,copies,power] of ranks){
    game.campaign.difficulty={preset}
    worlds.aa={stage:3,serial:5,cleared:[],patrols:{[site.id]:{3:4}}}
@@ -662,6 +669,15 @@ const hives=()=>c.factions[key].brood.worlds
    tick(.1)
    tick(.1)
    assert.equal(game.drones.length,4*copies)
+   const drone=game.drones[0],root=drone.mesh.children[0]
+   assert.equal(wild.rigs.get(wingId).slots.size,0)
+   assert(root.isMesh&&root.customDepthMaterial&&root.customDistanceMaterial)
+   assert.equal(root.rotation.y,Math.PI/2)
+   const shader={...T.aD.ShaderLib.lambert,uniforms:{}}
+   root.material.onBeforeCompile(shader)
+   drone.t=1.5
+   drone.sync()
+   assert.deepEqual([...shader.uniforms.vxPulse.value],[1.5,0])
    assert.equal(worlds.aa.patrols[site.id][3],4)
    assert.equal(game.drones[0].maxHp,Math.round(85*power))
    assert.equal(game.drones[0].w.dmg,7*(preset==='ironclad'?1:power))
@@ -670,6 +686,9 @@ const hives=()=>c.factions[key].brood.worlds
    tick(.1)
  }
  delete game.campaign.difficulty
+ delete game.pr
+ wild.rigs.get(wingId).dispose()
+ wild.rigs.delete(wingId)
  // Keep the real drone controller from the AA checks above. A quiet
  // wildlife list alone would miss Skyreavers attacking the landing craft.
  // Exercise both sides of the lock on the same kind of numbered FOB.
@@ -1920,7 +1939,7 @@ console.log('Startup passed via preload, resource history and fallback')
 // area one runner and one raider should produce four and two creatures.
 // Run the whole pack again to catch accidental recursive spawning.
 import {installArmy} from './local.voraxis/main.js'
-{
+for(const pr of [undefined,webgl]){
  class Unit {
    update(){}
    stepMove(){return false}
@@ -1929,7 +1948,7 @@ import {installArmy} from './local.voraxis/main.js'
  }
  const setup={setup(){}}
  installArmy({}, {hL:Unit,hM:{runner:setup},za:species,eT:{unarmed:{}},pT:()=>0,e1:()=>true},T)
- const g={scene:new T.J(),units:[],time:1,nav:{...game.nav,findPath:()=>[]},_arrPut:false,
+ const g={pr,scene:new T.J(),units:[],time:1,nav:{...game.nav,findPath:()=>[]},_arrPut:false,
    spawnEnemy(x,z,ai,role){
      const u=Object.assign(new Unit(),{ai,role,side:'hostile',alive:true,pos:{x,z},
        mesh:new T.J(),ring:new T.J(),hp:100,maxHp:100,body:{},mods:{},yaw:0,lastHit:-10})
@@ -1943,6 +1962,7 @@ import {installArmy} from './local.voraxis/main.js'
  const tickArmy=()=>{for(const u of g.units.slice())u.update(.1,g)}
  tickArmy();tickArmy()
  assert.equal(first.hp,10)
+ assert.equal(!!first.mesh.children.at(-1).isMesh,!!pr)
  const bars=first.mesh.children.at(-1).children.filter(child=>child.isSprite)
  assert.equal(bars.length,0,'Army units already have native enemy health bars')
  first.hp=5

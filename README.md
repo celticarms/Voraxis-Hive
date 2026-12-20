@@ -1,8 +1,10 @@
 # Voraxis Hive
 
+**Version 1.0.11** by [celticarms](https://github.com/celticarms) · [GPU animation and Eldeth test results](docs/gpu-animation.md)
+
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.10 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.10/Voraxis-Hive-1.0.10.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.11 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.11/Voraxis-Hive-1.0.11.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother.
 
@@ -10,7 +12,7 @@ Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, c
 
 ## Help update the models
 
-The **1.0.10 update** includes [editable creature models](local.voraxis/models/README.md), GPU animation with shared vertices, revised swarm navigation and health bars that follow the game's settings. Start by changing the eye colour in [skitterling.json](local.voraxis/models/skitterling.json) or attach a horn to the head. The existing animations work with the new parts. Keep the entire `models` folder when installing this build. Back up personal edits before an update.
+All ten [creature and structure models](local.voraxis/models/README.md) are editable in JSON. Start by changing the eye colour in [skitterling.json](local.voraxis/models/skitterling.json) or attach a horn to the head. The existing animations work with the new parts. Keep the entire `models` folder when installing this build. Back up personal edits before an update.
 
 **Looking for a graphic designer (GD) or 3D artist.** We’re updating the Voraxis creature and Spore Ark models. If you’d like to help, [open a GitHub issue](https://github.com/celticarms/Voraxis-Hive/issues/new) with a link to your portfolio and tell us which model you’d like to work on. Low-poly examples are especially welcome.
 
@@ -22,7 +24,7 @@ The **1.0.10 update** includes [editable creature models](local.voraxis/models/R
 
 **Manual installation**
 
-1. Close Dropnauts. Download `Voraxis-Hive-1.0.10.zip` from the link above. GitHub’s automatic source archives contain the full project.
+1. Close Dropnauts. Download `Voraxis-Hive-1.0.11.zip` from the link above. GitHub’s automatic source archives contain the full project.
 2. Extract the ZIP into `%APPDATA%\Dropnauts\mods`. Check that you have `%APPDATA%\Dropnauts\mods\local.voraxis\mod.json` with `main.js`, `registry.json` and `README.md` beside it. Keep the entire `models` folder and back up local edits before updating.
 3. In **Mods**, enable **Voraxis Hive** and allow it to run code. Disable standalone **Riftclaw Brood** to avoid duplicate encounters. Select **Reload mods**.
 4. Load a campaign and press **Ctrl+Shift+H**. Drag the tracker by its heading. Open **Field guide & campaign settings** to adjust future reinforcement sizes or the time between infestation stages and Ark launches.
@@ -34,6 +36,12 @@ Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 
 **Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
 The first load doubles the time remaining on Spore, Nest and Ark production timers and halves the time remaining on outpost rebuilds. Each timer keeps its percentage of progress. For example, a rebuild with 20 minutes left out of 60 now has 10 left out of 30. This change happens once. Arks already in flight keep their arrival times.
+
+## What changed in 1.0.11
+
+The GPU now animates all ten JSON models on supported builds, including both Broodmother forms, flying Skyreavers and the three rooted defences. The CPU animation remains available as a fallback. The update keeps the same swarm sizes, combat stats and campaign timers.
+
+In [four staged Ironclad runs on Eldeth](docs/gpu-animation.md), the mixed swarm averaged **69.1 FPS** on 1.0.11 and **52.5 FPS** on 1.0.10. The longest individual frame was worse on the new build. Brief stalls remain under investigation.
 
 ## What changed in 1.0.10
 
@@ -92,15 +100,16 @@ Dropnauts asks for permission to run code because [main.js](local.voraxis/main.j
 
 ## Compatibility and tests
 
-Read the [rendering comparison](docs/rendering-1.0.10.md) for the latest Ironclad runs and the [earlier swarm and HUD comparison](docs/swarm-performance.md) for balance observations. The earlier [Skitterling GPU test](docs/skitterling-gpu-test.md) covers the animation change in isolation.
+Read the [mixed swarm comparison](docs/gpu-animation.md) for the latest Ironclad runs and the [earlier swarm and HUD comparison](docs/swarm-performance.md) for balance observations. The earlier [Skitterling GPU test](docs/skitterling-gpu-test.md) covers the animation change in isolation.
 
 This release targets Dropnauts `0.1.0+20261219.0438.0bd3b852` on Windows (module `C3iwc6_q`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-See [what we tested for 1.0.10](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
+See [what we tested for 1.0.11](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
 
 ```powershell
 node test-voraxis.mjs "C:\Program Files (x86)\Steam\steamapps\common\Dropnauts\resources\app.asar"
 node test-voraxis-models.mjs
+node test-voraxis-gpu.mjs
 node test-voraxis-swarm.mjs
 node bench-voraxis-models.mjs
 node test-voraxis-shields.mjs

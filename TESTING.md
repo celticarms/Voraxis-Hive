@@ -1,12 +1,18 @@
-# Voraxis Hive 1.0.10 test notes
+# Voraxis Hive 1.0.11 test notes
 
-The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261219.0438.0bd3b852` with game module `C3iwc6_q`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.10/Voraxis-Hive-1.0.10.zip) contains the manifest, game script, ship registry, field guide, ten JSON models, the editing guide and the Workshop preview. Tests and their input saves stay outside that ZIP.
+The release targets Dropnauts 0.1.0 on Windows, build `0.1.0+20261219.0438.0bd3b852` with game module `C3iwc6_q`. The [player ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.11/Voraxis-Hive-1.0.11.zip) contains the manifest, game script, ship registry, field guide, ten JSON models, the editing guide and the Workshop preview. Tests and their input saves stay outside that ZIP.
+
+## GPU animation and upgrades in 1.0.11
+
+All eight Node test suites passed. The [mixed swarm report](docs/gpu-animation.md) covers four live Ironclad runs, the separate model viewing encounter and offscreen shader checks. Each software renderer linked 60 shader pairs and checked 1,122 joint transforms. The mixed encounter used invulnerable soldiers to keep the test running. The released mod contains no test observer or immunity.
+
+Both player packages contain 16 files and have Dropnauts mod hash `0999b07fa840493e`. Their script, model files and registry match the tested build byte for byte. Only the player guide and manifest author changed for release. We loaded six simulated 1.0.10 campaign snapshots twice with 1.0.11. The full serialized state matched after both loads. Live co-op remains untested.
 
 ## Rendering and upgrades in 1.0.10
 
 [Six live Eldeth tests](docs/rendering-1.0.10.md) compared 1.0.9 with 1.0.10 at 4× on Ironclad. Short stalls after loading remain under investigation. Tests used private game hooks in an isolated single-player profile. Live co-op remains untested.
 
-The Windows ZIP and Workshop folder contain the same 16 files and have the same Dropnauts mod hash, `7629a22a944bec81`. The final packages include the original Workshop preview, the only file added after the six replays. The scripts and model files match the tested build byte for byte.
+The 1.0.10 Windows ZIP and Workshop folder contained the same 16 files and have the same Dropnauts mod hash, `7629a22a944bec81`. The final packages include the original Workshop preview, the only file added after the six replays. The scripts and model files match the tested build byte for byte.
 
 We loaded six simulated 1.0.6 campaign snapshots twice with the packaged update and compared the full serialized state, including a partially elapsed rebuild. The older 0.7.1 timer migration has a separate test.
 
@@ -54,7 +60,8 @@ Use the [commands in the README](README.md#compatibility-and-tests). The tests r
 | [Shield and acid](test-voraxis-shields.mjs) | Armour penetration, partial shield charges, acid duration and refresh, shield recharge delay and combat healing |
 | [Orbital combat](test-ark-combat.mjs) | Game spawn, steering, fire and damage functions against a stationary target. A lone Ark spawned with 1,700 hull, fired three guns and retreated below 425 HP. This is an isolated combat check. Player weapons are stubbed. The test also loads the bundled renderer and checks the animated 72-part model. |
 | [Pod redeployment](test-voraxis-redeploy.mjs) | Cancellation, launch, old saves, longer injuries and the four affected soldiers from an Eldeth checkpoint. The live race was tested through campaign hooks. |
-| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1 and 1.0.10 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
+| [GPU animation](test-voraxis-gpu.mjs) | All ten models, both Broodmother forms, drones, army units, hidden slots, pose comparisons and the CPU fallback. [Offscreen checks](docs/gpu-animation.md) cover linking and joint transforms. |
+| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1 and 1.0.11 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
 
 In an earlier campaign simulation with 39 planets and no interceptions, eight planets were infected at 32 campaign hours and 24 at 96 hours. Results depend on the galaxy, eligible targets and player actions.
 

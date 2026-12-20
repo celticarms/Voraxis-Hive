@@ -70,9 +70,9 @@ Each part needs a joint, an `op` from this table and a `tile` from its own file.
 
 ## Keep large swarms fast
 
-The Hive reads each file once at startup. A stock Skitterling has 35 pieces. The GPU animation in this build combines them into a single mesh and moves its joints in a shader. The same JSON also works with the original CPU animation. Changing a part's colour or adding a horn needs no shader edits.
+The Hive reads each file once at startup. On supported builds, all ten recipes use GPU animation. The renderer combines each model's pieces into one mesh and moves them according to the joints you choose. A horn attached to the head follows the bite, while a crest also follows the head and appears only on the Hive Broodmother. The original CPU animation reads the same JSON. You can change colours and add parts without editing shaders.
 
-At 760 visible Skitterlings, every triangle in an extra horn gets drawn 760 times. Keep it simple. For the older CPU animation and other ground swarms, matching an existing shape, tile and segment count also lets parts share a draw batch. Size, position and angle can differ.
+At 760 visible Skitterlings, every triangle in an extra horn gets drawn 760 times. Keep it simple. On the CPU fallback for ground swarms, matching an existing shape, tile and segment count also lets parts share a draw batch. Size, position and angle can differ.
 
 ## If your changes don't appear
 

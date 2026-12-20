@@ -13,7 +13,7 @@ const T=await moduleFrom(disk.subarray(start,start+entry.size))
 // parsed as JSON, and the script never writes to a mod or a save.
 const url=new URL('./local.voraxis/',import.meta.url)
 const script=readFileSync(new URL('main.js',url),'utf8')
-const current=await moduleFrom(script+'\nexport {Brood,Swarm,SkitterSwarm,skitterGPU,types,creatureFiles}')
+const current=await moduleFrom(script+'\nexport {Brood,Swarm,GpuBrood,broodGPU,types,creatureFiles}')
 const legacy=await moduleFrom((process.argv[3]?readFileSync(process.argv[3],'utf8'):script)+'\nexport {Brood}')
 const {Brood,Swarm,types,creatureFiles,loadCreatureModels,checkCreatureModel}=current
 const files=new Map()
@@ -169,16 +169,16 @@ console.log('Invalid edits rejected, individual file fallback and clean reload p
 
 // The draw loop can fall back to the CPU on a different renderer. Exercise
 // the installed Three.js classes directly without pretending to time a GPU
-// in Node. The Eldeth test separately compiles and draws these shaders.
+// in Node. The offline shader tests separately check animation and linking.
 const targetRenderer={isWebGLRenderer:true,capabilities:{isWebGL2:true}}
-assert(current.skitterGPU(T,targetRenderer))
-assert(!current.skitterGPU(T,null))
-assert(!current.skitterGPU({...T,aD:null},targetRenderer))
-assert(!current.skitterGPU({...T,aD:{...T.aD,REVISION:'unknown'}},targetRenderer))
+assert(current.broodGPU(T,targetRenderer))
+assert(!current.broodGPU(T,null))
+assert(!current.broodGPU({...T,aD:null},targetRenderer))
+assert(!current.broodGPU({...T,aD:{...T.aD,REVISION:'unknown'}},targetRenderer))
 for(const artist of [false,true]){
   assert.equal(await load(artist?edit:undefined),10)
   const scene=new T.J()
-  const rig=new current.SkitterSwarm(scene,T,'vxSkitter'),gpu=rig.gpu
+  const rig=new current.GpuBrood(scene,T,'vxSkitter'),gpu=rig.gpu
   const A=T.aD,slots=[]
   for(const [material,key] of [[gpu.material,'lambert'],[gpu.depth,'depth'],[gpu.distance,'distanceRGBA']]){
     const shader={...A.ShaderLib[key],uniforms:{}}

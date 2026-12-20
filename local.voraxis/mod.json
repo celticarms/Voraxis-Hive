@@ -1,7 +1,8 @@
 {
   "id": "local.voraxis",
   "name": "Voraxis Hive",
-  "version": "1.0.10",
+  "version": "1.0.11",
+  "author": "celticarms",
   "description": "Balance passes are ongoing. Keep a pre-mod save. Clear 3, 6 or 12 outposts to unlock the Broodmother. Ctrl+Shift+H opens Ark and rebuild timers, the field guide and campaign settings.",
   "script": "main.js"
 }

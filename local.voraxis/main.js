@@ -1236,13 +1236,7 @@ export function install(api,species,T,wildlife,vehicles=()=>[],campaign=null,spa
       for(const id of Object.keys(types)){
         if(w.rigs.get(speciesId(id)) instanceof Brood)continue
         w.rigs.get(speciesId(id))?.dispose()
-        // The installed wildlife renderer calls flush once per species.
-        // Its private Three.js export names can change between releases.
-        // Keep the regular model available when instancing is unavailable,
-        // and for army units whose models attach to individual soldiers.
-        const instanced=swarmCastes.has(id)&&T.a5?.prototype?.setMatrixAt&&T.n?.prototype?.multiplyMatrices
-        const Rig=!instanced?Brood:id==='vxSkitter'&&skitterGPU(T,g.pr?.renderer)?SkitterSwarm:Swarm
-        w.rigs.set(speciesId(id),new Rig(g.scene,T,id))
+        w.rigs.set(speciesId(id),makeRig(g,T,id))
         for(const a of w.W.list)if(caste(a)===id)a.slot=null
       }
       if(!(dt>0))return
@@ -1739,6 +1733,15 @@ class Brood {
     return slot
   }
 
+  // Soldiers and drones already have a moving parent. Give it the model
+  // and take the slot out of the wildlife list, or it would draw twice.
+  attach(parent){
+    const slot=this.alloc()
+    this.slots.delete(slot)
+    parent.add(slot.root)
+    return slot
+  }
+
   // 8. Turning game movement into animation
   // The game tells us whether this animal is visible through the fog.
   // Hide the whole model before skipping any animation work.
@@ -1855,7 +1858,8 @@ class Swarm extends Brood {
       // ready to reuse. A Spinecaster's amber quill moves independently.
       // Keep a reference to that moving part so we can check the current
       // shot and refresh its matrix after animate() aims it at the target.
-      group.parts.push({joint:parent,local:part.matrix,dart:part===pose.dart?part:null})
+      const hive=parent===pose.crest?true:pose.variants.find(v=>v.mesh===part)?.hive
+      group.parts.push({joint:parent,local:part.matrix,dart:part===pose.dart?part:null,hive})
       part.removeFromParent()
     }
   }
@@ -1943,36 +1947,72 @@ class Swarm extends Brood {
   }
 }
 
-// 8a. Let the graphics card move the Skitterlings
-// The game still walks each animal across the map and checks whether we
-// can see it. The old path then built 35 world matrices per visible bug.
-// Here we bake the JSON parts into one mesh once, in joint-local space.
-// One root matrix and seven animation values now describe an entire bug.
+// 8a. Let the graphics card move the Hive
+// A Skitterling has 35 pieces. We can send just its world transform and
+// seven numbers to the card, then work out where the pieces go there.
+// Each species uses the same JSON and pivots as animate() above. A wing
+// needs a clock but no walking legs, so compile only the motion it uses.
 //
-// This is a private Three.js hook, outside the Dropnauts mod API. Only
-// use it with a renderer and shader layout we have checked. Other builds,
-// ordinary army attachments and every other species keep their old rigs.
-function skitterGPU(T,renderer){
+// This is a private Three.js hook outside the Dropnauts mod API. Check
+// all three passes before choosing it. Keep the old CPU drawing paths
+// for other builds, including single models attached to army units.
+function makeRig(g,T,id,army=false){
+  const instanced=T.a5?.prototype?.setMatrixAt&&T.n?.prototype?.multiplyMatrices
+  if(instanced&&broodGPU(T,g.pr?.renderer))return new GpuBrood(g.scene,T,id)
+  if(instanced&&!army&&swarmCastes.has(id))return new Swarm(g.scene,T,id)
+  return new Brood(g.scene,T,id)
+}
+function broodGPU(T,renderer){
   const A=T.aD,lib=A?.ShaderLib
   if(!renderer?.isWebGLRenderer||!renderer.capabilities?.isWebGL2||
-     A?.REVISION!=='170'||!A.InstancedBufferAttribute||!A.MeshDepthMaterial||
-     !A.MeshDistanceMaterial||!lib?.lambert?.fragmentShader?.includes('vec3 totalEmissiveRadiance = emissive;'))
+     A?.REVISION!=='170'||!A.InstancedBufferAttribute||!A.InstancedMesh||!A.Mesh||
+     !A.MeshDepthMaterial||!A.MeshDistanceMaterial||!A.MeshLambertMaterial||
+     !lib?.lambert?.fragmentShader?.includes('vec3 totalEmissiveRadiance = emissive;'))
     return false
   return [lib.lambert,lib.depth,lib.distanceRGBA].every(program=>
     ['#include <common>','void main() {','#include <begin_vertex>','#include <beginnormal_vertex>']
       .every(mark=>program?.vertexShader?.includes(mark)))
 }
 
-// This short program runs on the GPU for each vertex of the animal.
-// vxJoint identifies the moving group the artist picked in the recipe.
-// The pivot list comes straight from the same skeleton the CPU uses.
-// Each column in a rotation matrix describes where one axis ends up.
-const skitterShader=`
-attribute float vxJoint;
-attribute vec4 vxWalk;
-attribute vec3 vxHit;
-uniform vec3 vxPivot[12];
+// The first two joints of a walker are the body and head. Its four
+// legs and six tail links take slots 2 through 11. Slot 12 can start
+// a pair of arms, hold the crown or launch a quill. A flyer has just
+// the body, head and two wings. Rooted structures need only the body.
+// The small list of fields doubles as the shader's input declaration,
+// so the size we upload always matches the size the card will read.
+function motionFor(id,{body,head,legs,tail,arms,crest,dart}){
+  const joints=[body],fields={}
+  let kind
+  if(!head){
+    kind='SPIRE'
+    fields.vxPulse=2
+  }else if(id==='vxSkyreaver'){
+    kind='WINGS'
+    joints.push(head,...arms)
+    fields.vxPulse=2
+  }else{
+    joints.push(head,...legs,...tail,...arms)
+    fields.vxWalk=4
+    fields.vxHit=3
+    if(crest){
+      kind='MOTHER'
+      joints.push(crest)
+      fields.vxQueen=2
+    }else if(dart){
+      kind='SPINE'
+      joints.push(dart)
+      fields.vxShot=4
+    }else if(id==='vxSiege'){
+      kind='SIEGE'
+      fields.vxBrace=1
+    }else kind=arms.length?'CLAWS':'SCOUT'
+  }
+  return {kind,joints,fields,pivots:joints.map(j=>j.position.clone())}
+}
 
+// Each column in a rotation matrix describes where one axis ends up.
+// The same code runs for the visible surface and both kinds of shadow.
+const broodShader=`
 mat3 vxTurnX(float angle) {
   float c=cos(angle), s=sin(angle);
   return mat3(1.,0.,0., 0.,c,s, 0.,-s,c);
@@ -1987,54 +2027,127 @@ mat3 vxTurnZ(float angle) {
 }
 
 void vxAnimate(out mat3 turn, out vec3 offset) {
-  float cycle=vxWalk.x*6.28318530718;
-  float stride=sin(cycle)*vxWalk.y;
-  float bite=sin(max(0.,vxWalk.z)*3.14159265359);
   int joint=int(vxJoint);
+  #ifdef VX_MOTHER
+    // Keep the low four bits for the joint. The next two distinguish
+    // ordinary-only and crowned-only parts, even on the same joint.
+    joint=joint%16;
+  #endif
   turn=mat3(1.);
   offset=vxPivot[joint];
-  if(joint==1) {
-    turn=vxTurnX(.26*bite-.1*vxWalk.w);
-  } else if(joint>=2 && joint<=5) {
-    // Diagonal feet move together, just as they do in animate().
-    turn=vxTurnX((joint==2 || joint==5 ? .66 : -.66)*stride);
-  } else if(joint>=6) {
-    // Start at the chosen tail segment and work back towards the hips.
-    // Every parent rotates both the piece and the offset of its child.
-    offset=vec3(0.);
-    for(int i=5;i>=0;i--) {
-      if(i+6>joint) continue;
-      mat3 bend=vxTurnY(.17*sin(cycle-float(i)*.66));
-      offset=vxPivot[i+6]+bend*offset;
-      turn=bend*turn;
+  #ifdef VX_SPIRE
+    offset.y+=.81-.65*vxPulse.y;
+    turn[1].y=(1.-.8*vxPulse.y)*(1.+.03*sin(vxPulse.x*2.));
+  #elif defined(VX_WINGS)
+    // A drone already supplies its altitude. Only a free-standing
+    // wildlife model needs the extra height above the ground.
+    offset.y+=vxPulse.y+.2*sin(vxPulse.x*3.);
+    if(joint>=2) turn=vxTurnZ((joint==2 ? -1. : 1.)*(.22+.55*sin(vxPulse.x*11.)));
+  #else
+    #ifdef VX_SPINE
+      if(joint==12) {
+        // Aim in the creature's local space. The root will turn the shot
+        // back into the world. Travel ignores recoil, bob and model size.
+        vec3 forward=vec3(vxShot.x,0.,vxShot.y);
+        turn=mat3(vec3(forward.z,0.,-forward.x),forward,vec3(0.,-1.,0.));
+        offset=vec3(0.,1.25,0.)+forward*(vxWalk.z*vxShot.z/.6);
+        return;
+      }
+    #endif
+    float cycle=vxWalk.x*6.28318530718;
+    float stride=sin(cycle)*vxWalk.y;
+    float bite=sin(max(0.,vxWalk.z)*3.14159265359);
+    if(joint==1) {
+      turn=vxTurnX(.26*bite-.1*vxWalk.w);
+    } else if(joint>=2 && joint<=5) {
+      // Diagonal feet move together, just as they do in animate().
+      turn=vxTurnX((joint==2 || joint==5 ? .66 : -.66)*stride);
+    } else if(joint>=6 && joint<=11) {
+      // Work back from the chosen tail segment towards the hips.
+      // Every parent turns both the piece and the offset of its child.
+      offset=vec3(0.);
+      for(int i=5;i>=0;i--) {
+        if(i+6>joint) continue;
+        mat3 bend=vxTurnY(.17*sin(cycle-float(i)*.66));
+        offset=vxPivot[i+6]+bend*offset;
+        turn=bend*turn;
+      }
     }
-  }
-  // Three.js uses XYZ Euler order. A vertex rolls about Z before the
-  // body pitches about X. Move the whole animal down as it falls.
-  mat3 lean=vxTurnX(.18*bite-.14*vxHit.x)*vxTurnZ(vxHit.y*vxHit.z*1.45);
-  offset=lean*offset+vec3(0.,.81+.05*abs(stride)-.48*vxHit.y,.22*bite);
-  turn=lean*turn;
+    #if defined(VX_CLAWS) || defined(VX_SIEGE)
+      if(joint>=12) turn=vxTurnX(-.24+1.1*bite+(joint==12 ? -.14 : .14)*stride);
+    #elif defined(VX_MOTHER)
+      // The crest is a child of the head. Move its pivot with the bite.
+      if(joint==12) {
+        turn=vxTurnX(.26*bite-.1*vxWalk.w);
+        offset=vxPivot[1]+turn*offset;
+      }
+    #endif
+    // Three.js uses XYZ Euler order. Roll about Z before pitching about X.
+    // A braced Behemoth leans forward. A mother breathes along local X.
+    float pitch=.18*bite-.14*vxHit.x;
+    #ifdef VX_SIEGE
+      pitch+=vxBrace;
+    #endif
+    mat3 lean=vxTurnX(pitch)*vxTurnZ(vxHit.y*vxHit.z*1.45);
+    #ifdef VX_MOTHER
+      lean[0]*=1.+.05*sin(vxQueen.x*3.);
+    #endif
+    offset=lean*offset+vec3(0.,.81+.05*abs(stride)-.48*vxHit.y,.22*bite);
+    turn=lean*turn;
+  #endif
+}
+
+// Collapse every corner of a hidden piece to a single point. It covers
+// no pixels and casts no shadow. Keep its normal well defined throughout.
+bool vxShown() {
+  #ifdef VX_MOTHER
+    return vxJoint<16. || ((vxJoint>=32.)==(vxQueen.y>0.));
+  #elif defined(VX_SPINE)
+    return vxJoint!=12. || vxShot.w>0.;
+  #else
+    return true;
+  #endif
 }
 `
 
-// The colour, sunlight shadow and point-light shadow passes must agree.
-// A missing depth hook leaves a stationary shadow under a walking animal.
-// Apply the rotation to normals too, so light follows a moving plate.
-function skinSkitter(material,pivots,paint=false){
-  material.customProgramCacheKey=()=>paint?'local.voraxis:skitter-lit-v1':'local.voraxis:skitter-depth-v1'
+// A wildlife batch reads one set of attributes per instance. An army
+// unit or drone draws one mesh under its own parent, so its pose comes
+// from uniforms instead. Give each attached mesh its own material values
+// while letting the renderer share the compiled program across the pack.
+function skinBrood(material,motion,inputs,paint=false){
+  const {kind,fields,pivots}=motion
+  const storage=inputs?'uniform':'attribute'
+  const key='local.voraxis:pose-v2:'+kind+':'+storage+':'+(paint?'lit':'shadow')
+  const declarations=Object.entries(fields).map(([name,size])=>
+    storage+' '+(size===1?'float':'vec'+size)+' '+name+';').join('\n')
+  // Only breathing and collapsing change an axis length. On those two
+  // models the inverse transpose keeps the normal square to the surface.
+  const normal=kind==='MOTHER'||kind==='SPIRE'?'transpose(inverse(vxTurn))':'vxTurn'
+  material.customProgramCacheKey=()=>key
   material.onBeforeCompile=shader=>{
     shader.uniforms.vxPivot={value:pivots}
+    if(inputs)for(const [name,field] of Object.entries(inputs)){
+      shader.uniforms[name]=field.itemSize===1?{get value(){return field.array[0]}}:{value:field.array}
+    }
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\n'+skitterShader+
+      .replace('#include <common>','#include <common>\n#define VX_'+kind+'\n'+
+        'attribute float vxJoint;\nuniform vec3 vxPivot['+pivots.length+'];\n'+declarations+'\n'+broodShader+
         (paint?'attribute vec3 vxGlow; varying vec3 vxLight;\n':''))
       .replace('void main() {','void main() {\nmat3 vxTurn; vec3 vxOffset; vxAnimate(vxTurn,vxOffset);\n'+
         (paint?'vxLight=vxGlow;\n':''))
-      .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=vxTurn*objectNormal;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=vxTurn*transformed+vxOffset;')
+      .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal='+normal+'*objectNormal;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=vxTurn*transformed+vxOffset;\nif(!vxShown()) transformed=vec3(0.);')
     if(paint)shader.fragmentShader='varying vec3 vxLight;\n'+shader.fragmentShader
       .replace('vec3 totalEmissiveRadiance = emissive;','vec3 totalEmissiveRadiance = vxLight;')
   }
   return material
+}
+function broodMaterials(A,motion,inputs){
+  return {
+    material:skinBrood(new A.MeshLambertMaterial({vertexColors:true,flatShading:true}),motion,inputs,true),
+    depth:skinBrood(new A.MeshDepthMaterial({depthPacking:A.RGBADepthPacking}),motion,inputs),
+    distance:skinBrood(new A.MeshDistanceMaterial(),motion,inputs)
+  }
 }
 
 // Copy the artist's local scale and rotations into the vertices once.
@@ -2047,14 +2160,18 @@ function skinSkitter(material,pivots,paint=false){
 // Keep both when they differ. Start a new lookup for every piece so we
 // also preserve its colour, glow and moving joint. This work happens once
 // when the rig is built, never for each animal or frame.
-function skitterGeometry(A,batches,joints){
+function broodGeometry(A,batches,{joints}){
   const positions=[],normals=[],colors=[],glows=[],ids=[],indices=[]
   for(const {geometry,material,parts} of batches){
-    for(const {joint,local} of parts){
+    for(const {joint,local,dart,hive} of parts){
       const part=geometry.clone().applyMatrix4(local)
       const {position,normal}=part.attributes
-      const vertices=new Map(),code=joints.indexOf(joint)
-      if(code<0)throw Error('Unexpected Skitterling joint')
+      const vertices=new Map(),indexOfJoint=joints.indexOf(dart||joint)
+      if(indexOfJoint<0)throw Error('Unexpected Voraxis joint')
+      // The crest is always exclusive to the Hive Broodmother. Other
+      // joints may have both exclusive and shared pieces in one file.
+      const form=hive===true?32:hive===false?16:0
+      const code=indexOfJoint+form
       // Walk the original triangle order, including shapes that already
       // have an index. Number only the vertices actually used by a face.
       const index=part.index
@@ -2099,18 +2216,104 @@ function uploadInstances(field,count){
   field.needsUpdate=true
 }
 
-class SkitterSwarm extends Swarm {
+// Size the input arrays once. We can write a pose with the same code
+// whether it is a row in a large batch or one attached unit's uniforms.
+function poseInputs(A,motion,count){
+  const fields={}
+  for(const [name,size] of Object.entries(motion.fields)){
+    fields[name]=new A.InstancedBufferAttribute(new Float32Array(count*size),size)
+      .setUsage(A.DynamicDrawUsage)
+  }
+  return fields
+}
+function writePose(fields,i,a,root,attached){
+  if(fields.vxPulse){
+    const height=attached?0:2.1
+    fields.vxPulse.setXY(i,a.age,caste(a)==='vxSkyreaver'?height:a.death)
+    return
+  }
+  fields.vxWalk.setXYZW(i,a.phase,a.stride,a.atk,a.head)
+  fields.vxHit.setXYZ(i,a.flinch,a.death,a.fall)
+  if(fields.vxBrace)fields.vxBrace.setX(i,a.def.speed[2]<1 ? .35 : 0)
+  if(fields.vxQueen)fields.vxQueen.setXY(i,a.age,a.vxCrowned?1:0)
+  if(fields.vxShot){
+    // Check the exact attack window before rounding values to floats.
+    // Reset to a hidden, forward-facing quill between shots.
+    const target=a.target?.pos
+    if(a.alive&&target&&a.atk>0&&a.atk<.6){
+      // Calculate the aim once per shot frame. Repeating a low-precision
+      // sine at every vertex magnifies tiny errors over a rifle's range.
+      // The shader moves the quill along this line as the attack advances.
+      const dx=target.x-a.pos.x,dz=target.z-a.pos.z
+      const theta=Math.atan2(dx,dz)-a.yaw
+      fields.vxShot.setXYZW(i,Math.sin(theta),Math.cos(theta),Math.hypot(dx,dz)/root.scale.x,1)
+    }else fields.vxShot.setXYZW(i,0,1,0,0)
+  }
+}
+function dressMesh(mesh,id,materials){
+  mesh.name='fauna:'+id
+  mesh.userData.fauna=mesh.userData.noInstance=true
+  mesh.castShadow=true
+  mesh.customDepthMaterial=materials.depth
+  mesh.customDistanceMaterial=materials.distance
+  // Wildlife checks sight before packing a batch. For attached models
+  // the owning drone or unit controls visibility. A fixed sphere would
+  // miss a travelling quill and the bounds of a moving swarm.
+  mesh.frustumCulled=false
+  mesh.raycast=()=>{}
+}
+class GpuBrood extends Swarm {
   constructor(scene,T,id){
     super(scene,T,id)
-    const A=T.aD,{body,head,legs,tail}=this.pose
-    const joints=[body,head,...legs,...tail]
-    const pivots=joints.map(j=>j.position.clone())
+    const A=T.aD,motion=this.motion=motionFor(id,this.pose)
+    this.attached=0
     this.gpu={
-      template:skitterGeometry(A,this.batches,joints),
-      material:skinSkitter(new A.MeshLambertMaterial({vertexColors:true,flatShading:true}),pivots,true),
-      depth:skinSkitter(new A.MeshDepthMaterial({depthPacking:A.RGBADepthPacking}),pivots),
-      distance:skinSkitter(new A.MeshDistanceMaterial(),pivots)
+      template:broodGeometry(A,this.batches,motion),
+      ...broodMaterials(A,motion)
     }
+  }
+  attach(parent){
+    // Army movement and flight never call wildlife.flush(). Give each
+    // unit a single copy of the mesh with its own live pose. The geometry
+    // stays shared, including any horn or plate an artist added to JSON.
+    const A=this.T.aD,inputs=poseInputs(A,this.motion,1)
+    const materials=broodMaterials(A,this.motion,inputs)
+    const template=this.gpu.template,root=new A.Mesh(template,materials.material)
+    dressMesh(root,this.id,materials)
+    root.scale.copy(this.pose.root.scale)
+    parent.add(root)
+    // A soldier can get a new body on reload. Release its materials when
+    // either the shell or its host goes away, leaving the shared art alive.
+    // Unloading the whole map can dispose the geometry without firing
+    // individual removal events, so listen for that last exit as well.
+    this.attached++
+    const release=event=>{
+      parent.removeEventListener('removed',release)
+      root.removeEventListener('removed',release)
+      template.removeEventListener('dispose',release)
+      for(const m of Object.values(materials))m.dispose()
+      // If the last soldier leaves before the map closes, the scene
+      // will no longer contain this geometry. Free its GPU copy now.
+      // Three can upload the same vertices again for reinforcements.
+      this.attached--
+      if(!this.attached&&event.type!=='dispose')template.dispose()
+    }
+    parent.addEventListener('removed',release)
+    root.addEventListener('removed',release)
+    template.addEventListener('dispose',release)
+    return {root,inputs}
+  }
+  put(slot,a,visible,attached=false){
+    this.place(slot,a,visible,attached)
+    if(!visible){
+      slot.animal=null
+      return
+    }
+    const {root,inputs}=slot
+    if(this.motion.kind==='SPIRE')root.rotation.y=0
+    if(this.motion.kind==='MOTHER')root.scale.setScalar(types.vxMother[7]*(a.vxCrowned?1.25:1))
+    if(inputs)writePose(inputs,0,a,root,true)
+    else slot.animal=a
   }
   removeBuffer(){
     const mesh=this.gpu.mesh
@@ -2125,27 +2328,18 @@ class SkitterSwarm extends Swarm {
     this.removeBuffer()
     this.capacity=Math.max(16,count,this.capacity*2)
     const A=this.T.aD,gpu=this.gpu,shape=gpu.template.clone()
-    const stream=size=>new A.InstancedBufferAttribute(new Float32Array(this.capacity*size),size)
-      .setUsage(A.DynamicDrawUsage)
-    shape.setAttribute('vxWalk',stream(4))
-    shape.setAttribute('vxHit',stream(3))
+    gpu.inputs=poseInputs(A,this.motion,this.capacity)
+    for(const [name,field] of Object.entries(gpu.inputs))shape.setAttribute(name,field)
     const mesh=gpu.mesh=new A.InstancedMesh(shape,gpu.material,this.capacity)
     mesh.instanceMatrix.setUsage(A.DynamicDrawUsage)
-    mesh.name='fauna:'+this.id
-    mesh.userData.fauna=mesh.userData.noInstance=true
-    mesh.castShadow=true
-    mesh.customDepthMaterial=gpu.depth
-    mesh.customDistanceMaterial=gpu.distance
-    mesh.frustumCulled=false
-    mesh.raycast=()=>{}
+    dressMesh(mesh,this.id,gpu)
     mesh.count=0
     this.scene.add(mesh)
   }
   flush(){
     this.reserve(this.slots.size)
-    const mesh=this.gpu.mesh
+    const {mesh,inputs}=this.gpu
     if(!mesh)return
-    const {vxWalk,vxHit}=mesh.geometry.attributes
     let i=0
     for(const {root,animal:a} of this.slots){
       // Keep the fog check on the CPU. An unseen creature must never
@@ -2153,16 +2347,13 @@ class SkitterSwarm extends Swarm {
       if(!root.visible||!a)continue
       root.updateMatrix()
       mesh.setMatrixAt(i,root.matrix)
-      vxWalk.setXYZW(i,a.phase,a.stride,a.atk,a.head)
-      vxHit.setXYZ(i,a.flinch,a.death,a.fall)
-      i++
+      writePose(inputs,i++,a,root,false)
     }
     mesh.count=i
     mesh.visible=i>0
     if(!i)return
     uploadInstances(mesh.instanceMatrix,i)
-    uploadInstances(vxWalk,i)
-    uploadInstances(vxHit,i)
+    for(const field of Object.values(inputs))uploadInstances(field,i)
   }
   dispose(){
     this.removeBuffer()
@@ -3213,11 +3404,9 @@ export function installArmy(api,core,T){
     if(a.mesh===u.mesh&&a.slot.root.parent===u.mesh)return
     let rigs=scenes.get(g.scene)
     if(!rigs)scenes.set(g.scene,rigs=new Map())
-    if(!rigs.has(a.sp))rigs.set(a.sp,new Brood(g.scene,T,a.sp))
+    if(!rigs.has(a.sp))rigs.set(a.sp,makeRig(g,T,a.sp,true))
     const rig=a.rig=rigs.get(a.sp)
     if(a.slot)a.slot.root.removeFromParent()
-    a.slot=rig.alloc()
-    rig.slots.delete(a.slot)
     a.mesh=u.mesh
     u.body.pool=null
     // Dropnauts draws soldier arms separately from the torso. Hiding
@@ -3226,7 +3415,7 @@ export function installArmy(api,core,T){
     u.body.armsBaked=true
     for(const child of u.mesh.children)child.visible=false
     u.mesh.scale.setScalar(1)
-    u.mesh.add(a.slot.root)
+    a.slot=rig.attach(u.mesh)
   }
 
   // A wounded soldier becomes a wounded creature. Always start from the
@@ -3957,13 +4146,12 @@ function releaseSkyreaver(g,w,colony,spawn,x,z,index){
   a.burstLeft=a.w.burst
   // Keep the flight controller and give it a fresh scene node. Removing
   // the old shell avoids changing any material shared by human drones.
-  const rig=w.rigs.get(speciesId(sp)),slot=rig.alloc()
-  rig.slots.delete(slot)
+  const rig=w.rigs.get(speciesId(sp))
   a.mesh.removeFromParent()
   a.mesh=new rig.T.J()
   a.mesh.rotation.order='YXZ'
   g.scene.add(a.mesh)
-  a.mesh.add(slot.root)
+  const slot=rig.attach(a.mesh)
   slot.root.rotation.y=Math.PI/2
   const kill=a.kill
   a.kill=function(game,killer){
