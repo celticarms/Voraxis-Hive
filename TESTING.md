@@ -1,6 +1,27 @@
-# Voraxis Hive 1.0.14 test notes
+# Voraxis Hive 1.0.15 test notes
 
-## Windows compatibility on Steam build 27554675
+## Windows compatibility on Steam build 27560714
+
+The installed game reported `0.1.0+20261220.2320.0f1964a3` and loaded `boot-edMHXMsK.js`. The Steam Workshop and GitHub copies of 1.0.14 both failed to register wildlife with the new loader. A local adaptation already handled this build. Version 1.0.15 includes that adaptation and keeps the earlier game mappings.
+
+### Live Steam check
+
+In a fresh Steam campaign with orbital raids enabled, the Hive registered and Ctrl+Shift+H showed the tracker and the first Spore Ark heading to Iraek III. The live check stopped before combat. The test used a separate profile and a diagnostic script. The uninstrumented snapshot matched all 16 files in the player ZIP, with desktop hash `2e7b73a95f912378`.
+
+### Offline checks
+
+The tests below run the installed game modules in Node.js with simulated browser and game inputs. The public mod API does not cover all wildlife, HUD or orbital combat functions. These private names can change again with a game update.
+
+- **Startup** passed with preload links, history alone, an empty list and an unavailable timing API. A separate test denied script permission and verified that the Hive did not alter the soldier class or register a faction. The game loader accepted the 16-file package. Beyond Mk III 0.9.1 also passed normal and fallback startup alongside the Hive.
+- **Combat** covered all ten models, six ground castes in both wildlife and faction encounters, 760 simultaneous scouts, screen visibility, shields, acid and anti-air attacks. In a native orbital simulation the 1,700 HP Spore Ark fired three guns and fled below 425 HP.
+- **Campaign** tests covered no-truce rules, outpost rebuilding, save migration, supply and food penalties on and off screen, purging and Ark arrivals. Two runs on a disposable 39-planet campaign produced eight infested worlds at hour 32 and 24 at hour 96 without interceptions. The starting world stayed clear. Removing the mod still leaves numbered sites. Keep a pre-mod save.
+- **Saves and multiplayer** checks covered 0.7.1 migration, repeated loads from 1.0.12 through 1.0.14, repeatable spawns and queued host orders. Live co-op was not tested.
+
+### Earlier live vehicle check
+
+A separate Steam campaign on this game build tested four ground vehicles against Riftclaws, Hive Warriors and Siege Behemoths. All 12 weapon and target combinations passed the damage checks. The archived gameplay script matches 1.0.15 after removing comment lines, and the model files are identical. This was a controlled firing range under the earlier local version label. The live 1.0.15 check covered campaign startup and the tracker.
+
+## Previous 1.0.14 checks on Steam build 27554675
 
 The installed game reported `0.1.0+20261220.1918.6e445fc1` and loaded `boot-Bz8EROwG.js`. We ran its desktop scanner, JavaScript loader and game modules in isolated Node tests. These checks cover the game code with simulated browser and campaign inputs. We did not run a new live battle or a multiplayer session for this patch.
 
@@ -118,7 +139,7 @@ Use the [commands in the README](README.md#compatibility-and-tests). The tests r
 | [Orbital combat](test-ark-combat.mjs) | Game spawn, steering, fire and damage functions against a stationary target. A lone Ark spawned with 1,700 hull, fired three guns and retreated below 425 HP. This is an isolated combat check. Player weapons are stubbed. The test also loads the bundled renderer and checks the animated 90-part model. |
 | [Pod redeployment](test-voraxis-redeploy.mjs) | Cancellation, launch, old saves, longer injuries and the four affected soldiers from an Eldeth checkpoint. The live race was tested through campaign hooks. |
 | [GPU animation](test-voraxis-gpu.mjs) | All ten models, both Broodmother forms, drones, army units, hidden slots, pose comparisons and the CPU fallback. [Offscreen checks](docs/gpu-animation.md) cover linking and joint transforms. |
-| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1, 1.0.12, 1.0.13 and 1.0.14 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
+| [Save migration](test-voraxis-upgrade.mjs) | Actual 0.7.1, 1.0.12, 1.0.13, 1.0.14 and 1.0.15 campaign hooks with simulated events, including existing flights, partial clears, saved injuries, shared production and a second reload |
 
 In an earlier campaign simulation with 39 planets and no interceptions, eight planets were infected at 32 campaign hours and 24 at 96 hours. Results depend on the galaxy, eligible targets and player actions.
 

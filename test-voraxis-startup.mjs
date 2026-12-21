@@ -19,7 +19,7 @@ const assets=JSON.parse(disk.toString('utf8',16,16+disk.readUInt32LE(12))).files
 const asset=name=>Object.keys(assets).find(key=>key.startsWith(name+'-')&&key.endsWith('.js'))
 const base='app://dropnauts/assets/'
 const boot=asset('boot'),three=asset('three')
-assert.equal(boot,'boot-Bz8EROwG.js','Recheck the private loader and tables on this build')
+assert(['boot-Bz8EROwG.js','boot-edMHXMsK.js'].includes(boot),'Recheck the private loader and tables on this build')
 // Node cannot resolve the Electron app scheme. Serve the actual JS from
 // the installed archive in memory. The mod uses normal file URLs below.
 const hooks=registerHooks({
@@ -63,7 +63,9 @@ performance.getEntriesByType=mode==='no-timing'?undefined:
   k=>k==='resource'&&mode==='history'?[boot,three].map(f=>({name:base+f})):[]
 const m=await import(base+boot)
 const T=await import(base+three)
-console.log('loaded',boot,three,Object.keys(m).length,m.zH?.wildDog?.name,m.W2?.corvette?.name)
+const [wildlife,ships,Unit,loadMods,registry,war,factions,shields]=boot==='boot-edMHXMsK.js'?
+ [m.zI,m.W3,m.hS,m._c,m.ZK,m.O$,m.jZ,m.oT]:[m.zH,m.W2,m.hP,m._b,m.ZJ,m.O_,m.jW,m.oS]
+console.log('loaded',boot,three,Object.keys(m).length,wildlife?.wildDog?.name,ships?.corvette?.name)
 
 const root=path.resolve(process.argv[2]||'local.voraxis')
 const mod=JSON.parse(fs.readFileSync(path.join(root,'mod.json'),'utf8'))
@@ -79,17 +81,17 @@ globalThis.fetch=async url=>{
 // valid manifest the loader must leave scripts alone without permission.
 globalThis.DropnautsMods={list:async()=>({active:[mod.id],
  mods:[{...mod,_base:source,codeAllowed:mode!=='blocked',files:{registry:true}}]})}
-const oldUpdate=m.hP.prototype.update
-const reports=await m._b()
+const oldUpdate=Unit.prototype.update
+const reports=await loadMods()
 
 assert.equal(reports.length,1)
 assert.deepEqual(reports[0].errors,[])
 if(mode==='blocked'){
  assert.equal(reports[0].codeBlocked,true)
  assert.equal(reports[0].scriptRan,false)
- assert.equal(m.hP.prototype.update,oldUpdate)
- assert(!m.ZJ.FACTIONS?.[key])
- assert(!m.zH[mod.id+':vxSkitter'])
+ assert.equal(Unit.prototype.update,oldUpdate)
+ assert(!registry.FACTIONS?.[key])
+ assert(!wildlife[mod.id+':vxSkitter'])
  console.log('Code consent respected')
  hooks.deregister()
  process.exit(0)
@@ -97,18 +99,26 @@ if(mode==='blocked'){
 const {gameBindings}=await import(source+'main.js')
 const core=gameBindings({},m)
 
-
-
 assert.equal(reports[0].scriptRan,true)
 assert.equal(reports[0].counts.registry,1)
 assert.equal(new Set(files).size,11)
-assert(m.ZJ.FACTIONS[key]&&m.ZJ.ROSTERS[key].weights.runner)
-assert.notEqual(m.hP.prototype.update,oldUpdate)
+assert(registry.FACTIONS[key]&&registry.ROSTERS[key].weights.runner)
+assert.notEqual(Unit.prototype.update,oldUpdate)
 assert.equal(core.iq({site:{roster:key}}),key)
 assert.equal(core.pT({groundY:()=>17},1,2),17)
 assert.equal(core.pu({difficulty:{foodRate:1.33}},'foodRate'),1.33)
 assert.equal(core.oK.absorb,null)
+// The unit colour table, density flag, bar painter and damage chip
+// come from different modules. A shifted export can leave status bars
+// missing even though the faction itself has loaded.
 assert.equal(core.hiveHud.oK.bars,'auto')
+assert.match(core.hiveHud.ii.foe,/^#[0-9a-f]{6}$/i)
+assert.equal(typeof core.hiveHud.ig.on,'boolean')
+assert.equal(typeof core.hiveHud.g4,'function')
+assert.equal(typeof core.hiveHud.gY,'function')
+assert.equal(typeof core.refreshPlanet,'function')
+assert.equal(typeof core.O9,'function')
+assert.deepEqual(Object.keys(core.O9({sites:[]},1,2,1,8)).sort(),['lat','lon'])
 assert.equal(core.hiveHud.g5({mouse:{x:2,y:2}},3,4),true)
 assert.equal(core.hiveHud.g5({mouse:{x:2,y:2}},50,4),false)
 assert.equal(core.UW[mod.id+':sporeArk'].hp,1700)
@@ -190,14 +200,22 @@ assert.deepEqual(reports[0].errors,[])
 
 // Keep the older binding code reachable. A future build that moves only
 // one of the three sentinel objects must not be treated as this version.
-const old={zs:m.zH,hM:m.hP,VK:m.W2,OJ:m.O_,jR:m.jW,oM:m.oS}
+// Keep the preceding Steam layout covered when the installed game
+// only supplies the new keys. These checks use the current real objects.
+const prior=gameBindings({},{zH:wildlife,hP:Unit,W2:ships,O_:war,jW:factions,oS:shields})
+assert.equal(prior.za,wildlife)
+assert.equal(prior.hL,Unit)
+assert.equal(prior.UW,ships)
+assert.equal(prior.oK,shields)
+const old={zs:wildlife,hM:Unit,VK:ships,OJ:war,jR:factions,oM:shields}
 const previous=gameBindings({},old)
-assert.equal(previous.za,m.zH)
-assert.equal(previous.hL,m.hP)
-assert.equal(previous.UW,m.W2)
-assert.equal(previous.oK,m.oS)
+assert.equal(previous.za,wildlife)
+assert.equal(previous.hL,Unit)
+assert.equal(previous.UW,ships)
+assert.equal(previous.oK,shields)
 assert.equal(previous.hiveHud,old)
-assert.equal(gameBindings({},{zH:m.zH,hP:m.hP}).za,undefined)
+assert.equal(gameBindings({},{zH:wildlife,hP:Unit}).za,undefined)
+assert.equal(gameBindings({},{zI:wildlife,hS:Unit}).za,undefined)
 console.log('All six ground castes in wildlife and army encounters passed',mod.version,mode)
 hooks.deregister()
 // The game schedules background work for the title screen. End this

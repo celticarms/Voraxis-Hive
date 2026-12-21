@@ -25,10 +25,11 @@ function section(from, to) {
   assert(a >= 0 && b > a, boot + ' changed near ' + from + '. Recheck the native test bindings.')
   return code.slice(a, b)
 }
+const nuclear = boot === 'boot-edMHXMsK.js' && code.includes('hn as W3,') && code.includes('SHIP_CLASSES:hn')
 const dec20 = code.includes('hn as W2,') && code.includes('SHIP_CLASSES:hn')
 const current = code.includes('fn as VK,') && code.includes('SHIP_CLASSES:fn')
 const legacy = code.includes('cn as UW,') && code.includes('SHIP_CLASSES:cn')
-assert(dec20 || current || legacy, 'Unknown orbital ship table in ' + boot)
+assert(nuclear || dec20 || current || legacy, 'Unknown orbital ship table in ' + boot)
 const faction = 'local.voraxis:hive', cls = 'local.voraxis:sporeArk'
 const ce = {lost:{}}
 let shots = 0
@@ -41,7 +42,21 @@ const noop = () => {}
 // Build 27554675 kept the same exported ship table but moved the local
 // battle functions. Check the filename before choosing the old sections.
 // Keep the native hit test and count tracers at the visual effect boundary.
-const game = boot === 'boot-Bz8EROwG.js' ? vm.runInNewContext([
+const game = nuclear ? vm.runInNewContext([
+  'const ' + section('hn={skiff:', ';He("space.class"'),
+  'const ' + section('zbe=(e,t,n)=>', 'function ros('),
+  section('const bjo=Math.PI*2', 'function Djo('),
+  'const ' + section('eJe=15,zUt=', 'function Lce('),
+  section('function zre(', 'function oGo('),
+  section('function RUt(', 'function cGo('),
+  section('function d4e(', 'const wGo={'),
+  '({ships:hn, start:nGo, tick:sGo, damage:d4e, preferred:oos})'
+].join(';\n'), {
+  le:ce, wos:null, p:String, pe:() => 42, nJe:() => 0,
+  Lce:() => ({x0:-100,x1:100,hw:50}),
+  cGo:noop, dGo:noop, hGo:noop, Djo:noop, wGo:{}, _os:noop,
+  iGo:() => {shots++}
+}) : boot === 'boot-Bz8EROwG.js' ? vm.runInNewContext([
   'const ' + section('hn={skiff:', ';He("space.class"'),
   'const ' + section('zbe=(e,t,n)=>', 'function Jss('),
   section('const ojo=Math.PI*2', 'function xjo('),
@@ -109,12 +124,14 @@ const api = {
 }
 // Use the exported adapter that startup calls. Passing a normalized UW
 // field directly would hide failures if the new alias changed again.
-const loaded = dec20
+const loaded = nuclear
+  ? {W3:game.ships, O$:noop, jZ:ce, war, zI:{wildDog:{}}, hS:class {update() {}}}
+  : dec20
   ? {W2:game.ships, O_:noop, jW:ce, war, zH:{wildDog:{}}, hP:class {update() {}}}
   : current
   ? {VK:game.ships, OJ:noop, jR:ce, war, zs:{wildDog:{}}, hM:class {update() {}}}
   : {UW:game.ships, Oa:noop, jP:ce, war}
-if (dec20 || current) assert.equal(typeof gameBindings, 'function', 'This build requires the compatibility adapter')
+if (nuclear || dec20 || current) assert.equal(typeof gameBindings, 'function', 'This build requires the compatibility adapter')
 const core = gameBindings ? gameBindings(api, loaded) : loaded
 assert.equal(core.UW, game.ships)
 const layer = campaignLayer(api, core, T)

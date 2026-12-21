@@ -357,7 +357,7 @@ async function loadBoot(base,boot){
   // the older names for players who have not received the update yet.
   // Finding a file is only the first step. setup still checks the game
   // functions before registering creatures or changing combat behaviour.
-  const builds=['Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
+  const builds=['edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
   for(const hash of builds){
     try{return await import(base+'boot-'+hash+'.js')}
     catch{ /* A normal installation contains only one of these files. */ }
@@ -413,9 +413,18 @@ export default async function setup(api) {
 // Keep the translations here, in a private view of the module. Other
 // mods and the game still see the original exports.
 export function gameBindings(api,m){
+  // Steam build 27560714 moved these exports again. For example, zH
+  // still exists but no longer contains the wildlife definitions. Check
+  // the table, soldier update and corvette together before choosing a
+  // full set of names. This also keeps the previous Steam builds usable.
+  const steam27560714=m.zI?.wildDog&&m.hS?.prototype?.update&&m.W3?.corvette
   const dec20=m.zH?.wildDog && m.hP?.prototype?.update && m.W2?.corvette
   const dec19=m.zs?.wildDog && m.hM?.prototype?.update && m.VK?.corvette
-  const hooks=dec20?{
+  const hooks=steam27560714?{
+    za:m.zI,hL:m.hS,hM:m.hT,pT:m.q0,pu:m.pD,oK:m.oT,gT:m.g_,iq:m.ix,
+    UW:m.W3,Oa:m.O$,O9:m.OV,Rb:m.Sf,jP:m.jZ,
+    retireCamp:m.Ph,retireStaging:m.Hl,refreshPlanet:m.QO
+  }:dec20?{
     za:m.zH,hL:m.hP,hM:m.hQ,pT:m.p$,pu:m.pC,oK:m.oS,gT:m.gX,iq:m.iu,
     UW:m.W2,Oa:m.O_,O9:m.OU,Rb:m.Se,jP:m.jW,
     retireCamp:m.Pg,retireStaging:m.Hk,refreshPlanet:m.QN
@@ -427,7 +436,8 @@ export function gameBindings(api,m){
   // The combat code uses oK for shields. The health bar code also uses
   // oK, but for display preferences. Keep their inputs separate so a
   // shield hook can never overwrite a player's choice of visible bars.
-  const hiveHud=dec20?{oK:m.oQ,ii:m.il,ig:m.ij,g4:m.g7,g5:m.g8,gY:m.g$}:m
+  const hiveHud=steam27560714?{oK:m.oR,ii:m.ip,ig:m.im,g4:m.g7,g5:m.g8,gY:m.h2}:
+    dec20?{oK:m.oQ,ii:m.il,ig:m.ij,g4:m.g7,g5:m.g8,gY:m.g$}:m
   return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??m.eT,
     jP:api.getTable?.('FACTIONS')??hooks.jP??m.jP}
 }

@@ -1,10 +1,10 @@
 # Voraxis Hive
 
-**Version 1.0.14** by [celticarms](https://github.com/celticarms) · [Eldeth performance tests](TESTING.md)
+**Version 1.0.15** by [celticarms](https://github.com/celticarms) · [Eldeth performance tests](TESTING.md)
 
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.14 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.14/Voraxis-Hive-1.0.14.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+**[Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)** · **[Download 1.0.15 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.15/Voraxis-Hive-1.0.15.zip)** · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother.
 
@@ -24,7 +24,7 @@ All ten [creature and structure models](local.voraxis/models/README.md) are edit
 
 **Manual installation**
 
-1. Close Dropnauts. Download `Voraxis-Hive-1.0.14.zip` from the link above. GitHub’s automatic source archives contain the full project.
+1. Close Dropnauts. Download `Voraxis-Hive-1.0.15.zip` from the link above. GitHub’s automatic source archives contain the full project.
 2. Extract the ZIP into `%APPDATA%\Dropnauts\mods`. Check that you have `%APPDATA%\Dropnauts\mods\local.voraxis\mod.json` with `main.js`, `registry.json` and `README.md` beside it. Keep the entire `models` folder and back up local edits before updating.
 3. In **Mods**, enable **Voraxis Hive** and allow it to run code. Disable standalone **Riftclaw Brood** to avoid duplicate encounters. Select **Reload mods**.
 4. Load a campaign and press **Ctrl+Shift+H**. Drag the tracker by its heading. Open **Field guide & campaign settings** to adjust future reinforcement sizes or the time between infestation stages and Ark launches.
@@ -36,6 +36,10 @@ Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 
 **Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
 The first load doubles the time remaining on Spore, Nest and Ark production timers and halves the time remaining on outpost rebuilds. Each timer keeps its percentage of progress. For example, a rebuild with 20 minutes left out of 60 now has 10 left out of 30. This change happens once. Arks already in flight keep their arrival times.
+
+## What changed in 1.0.15
+
+Steam build 27560714 moved the wildlife, soldier and ship tables. Version 1.0.14 could fail with “cannot register wildlife” and disable the Hive for the session. This patch reconnects those tables and the combat, health bar and campaign functions the Hive uses. Models, balance, timers and the save format are unchanged.
 
 ## What changed in 1.0.14
 
@@ -114,9 +118,9 @@ Dropnauts asks for permission to run code because [main.js](local.voraxis/main.j
 
 Read the [mixed swarm comparison](docs/gpu-animation.md) for the 1.0.11 Ironclad runs and the [earlier swarm and HUD comparison](docs/swarm-performance.md) for balance observations. The earlier [Skitterling GPU test](docs/skitterling-gpu-test.md) covers the animation change in isolation.
 
-This release targets Dropnauts `0.1.0+20261220.1918.6e445fc1` on Windows (module `Bz8EROwG`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
+This release targets Dropnauts `0.1.0+20261220.2320.0f1964a3` on Windows (module `edMHXMsK`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-See [what we tested for 1.0.14](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
+See [what we tested for 1.0.15](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
 
 ```powershell
 node test-voraxis-startup.mjs
@@ -135,7 +139,7 @@ node test-voraxis-upgrade.mjs
 node test-voraxis-redeploy.mjs
 ```
 
-The model tests expect the stock recipes. The benchmark reads the `v1.0.6` Git tag and times the CPU work to animate and prepare 760 visible Skitterlings for drawing. Pass a custom `app.asar` and an extracted 1.0.6 `main.js` as arguments to use different paths. The upgrade test reads the `v0.7.1` Git tag. To compare an extracted 0.7.1, 1.0.12 or 1.0.13 release with this build, pass their `local.voraxis` directories as arguments, older version first. The test runs both versions in memory without touching your saves.
+The model tests expect the stock recipes. The benchmark reads the `v1.0.6` Git tag and times the CPU work to animate and prepare 760 visible Skitterlings for drawing. Pass a custom `app.asar` and an extracted 1.0.6 `main.js` as arguments to use different paths. The upgrade test reads the `v0.7.1` Git tag. To compare an extracted 0.7.1, 1.0.12, 1.0.13 or 1.0.14 release with this build, pass their `local.voraxis` directories as arguments, older version first. The test runs both versions in memory without touching your saves.
 
 Game integration checks use private functions from the installed Windows build. Verify these bindings again after a Dropnauts update.
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import {install,rollRelief,mobScale,mobPower,loadCreatureModels} from './local.voraxis/main.js'
+import {install,hiveRandom,rollRelief,mobScale,mobPower,loadCreatureModels} from './local.voraxis/main.js'
 // install() normally runs after async setup. Read the actual art here too
 // so the full swarm tests exercise the recipes shipped in the package.
 assert.equal(await loadCreatureModels({
@@ -20,15 +20,15 @@ const s=source('boot-')
 // for wildlife, so the short names here must follow the target build.
 // Read the species table the wildlife module actually imports. Following
 // the reference catches a stale short name even if the old name now exists
-// as a different export. The two supported builds use zH and zs.
+// as a different export. Build 27560714 reads zI as B. The earlier zs build used K.
 const fauna=source('fauna-life')
 const wildlife=s.match(/([\w$]+)=\{wildDog:/)?.[1]
-const wildlifeKey=fauna.match(/[{,]([\w$]+) as K[,}]/)?.[1]
-assert(wildlife&&['zs','zH'].includes(wildlifeKey),'Recheck wildlife imports for this build')
+const wildlifeKey=fauna.match(/[{,](zI) as B[,}]/)?.[1]??fauna.match(/[{,](zs) as K[,}]/)?.[1]
+assert(wildlife&&wildlifeKey,'Recheck wildlife imports for this build')
 assert(s.includes(wildlife+' as '+wildlifeKey+',')&&s.includes('window.__sys[e.name]=e'))
-// These test-only aliases follow the December 20 evening build (27554675).
-// The game's exported wildlife table kept its name while local functions moved.
-const dec20=wildlifeKey==='zH'
+// These test-only aliases follow the nuclear power update (27560714).
+// The internal names used below come from the installed game archive.
+const nuclear=wildlifeKey==='zI'
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
 const webgl={renderer:{isWebGLRenderer:true,capabilities:{isWebGL2:true}}}
 const species={wildDog:vm.runInNewContext('('+s.split(wildlife+'={wildDog:')[1].split(',wildBoar:')[0]+')')}
@@ -45,9 +45,23 @@ const worldName=fauna.match(/([\w$]+) as FaunaWorld\b/)?.[1]
 const attackName=code.match(/case"chase":return ([\w$]+)\([\w$]+,[\w$]+,[\w$]+\.target,[\w$]+,[\w$]+\[2\]\)/)?.[1]
 assert(worldName&&attackName,'Recheck FaunaWorld and its chase handler for this build')
 const {World,attack}=vm.runInNewContext(code+';({World:'+worldName+',attack:'+attackName+'})',{
-  K:species,st:()=>()=>.5,nt:String,et:T.V,ot:()=>true,at:()=>false,w:{cap:30},[dec20?'G':'Q']:()=>1,
-  lt:{on:false},[dec20?'A':'R']:0,it:()=>0,rt:()=>1,ut:()=>{},dt:()=>{}
+  [nuclear?'B':'K']:species,st:()=>()=>.5,nt:String,et:T.V,ot:()=>true,at:()=>false,w:{cap:30},[nuclear?'G':'Q']:()=>1,
+  lt:{on:false},[nuclear?'A':'R']:0,it:()=>0,rt:()=>1,ut:()=>{},dt:()=>{}
 })
+// Compare independent wave rolls from the same campaign and site.
+// A restored campaign and a second player must get the same encounter
+// without drawing from the game's galaxy generation stream.
+{
+ const sample={campaign:{seed:378382474},site:{id:'landing'}}
+ const replay=(g,i)=>rollRelief(3,hiveRandom(g,{serial:5},'relief',i),68,1,4)
+ const before=structuredClone(sample)
+ const wave=replay(sample,2)
+ assert.deepEqual(replay(structuredClone(sample),2),wave)
+ assert.deepEqual(sample,before)
+ assert.notEqual(replay(sample,3).angle,wave.angle)
+ assert.notEqual(replay({...sample,site:{id:'other'}},2).angle,wave.angle)
+ console.log('Repeatable swarm rolls across reloads and distinct site streams passed')
+}
 const ranks=[['recruit',1,1],['veteran',2,1.1],['ironclad',4,1.2]]
 for(const [preset,copies,power] of ranks){
  const campaign={difficulty:{preset,wave:1.3}}
@@ -412,11 +426,11 @@ wild.rigs.clear()
 console.log('Passed wave, restore, aura, shooting, vehicle, charge, brood and model checks')
 
 import {campaignLayer,warnHive,overrunBases} from './local.voraxis/main.js'
-const tokens=dec20
- ? ['s2r as a19','fd as O_','le as jW','flipWorld:w9','joinWar:qZe','flipSystem:NH','worldHolder:jZe','wardHeld:Ci','Yao as gX']
+const tokens=nuclear
+ ? ['Zbr as a19','fd as O$','le as jZ','flipWorld:w9','joinWar:VZe','flipSystem:NH','worldHolder:qZe','wardHeld:Ci','aro as g_']
  : ['Ghr as a0Q','Dd as OJ','ce as jR','flipWorld:vB','joinWar:gYe','flipSystem:oH','worldHolder:pYe','wardHeld:Il','jeo as gU']
 for(const token of tokens)assert(s.includes(token),token)
-assert(source('live-tables').includes(dec20?'jW as Ee':'jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
+assert(source('live-tables').includes(nuclear?'jZ as Ee':'jR as Ee')&&source('live-tables').includes('("FACTIONS",{obj:Ee'))
 assert(source('wildlife-system').includes('Dt("faunaKilled",n,r||null,t)'))
 const key='local.voraxis:hive'
 const ce={lost:{},colonial:{name:'Colonial',short:'Col',col:'blue'},frontier:{}}
@@ -439,7 +453,7 @@ const fn=name=>{
 // intact, including the calls between functions. Forward assignments
 // as well as reads so the later diplomacy tests can swap event handlers.
 function bindings(scope,names){
- if(!dec20)return scope
+ if(!nuclear)return scope
  const result={}
  for(const [old,current] of Object.entries(names)){
    Object.defineProperty(result,current,{configurable:true,
@@ -448,13 +462,13 @@ function bindings(scope,names){
  return result
 }
 const diplomacy=bindings(ctx,{
- ce:'le',Lre:'Lie',bp:'Mh',Fa:'Ga',Il:'Ci',pYe:'jZe',Ed:'Wd',Sae:'vre',U$o:'uLo',
- Dl:'al',Og:'Hg',qc:'oc',h:'p',xe:'ve',_Ao:'ZLo',Id:'Kd',fl:'vi',
- Uf:'qf',IKn:'mXn',$p:'Lh',mO:'jO',TH:'rB',nAo:'ELo',EKn:'uXn',YN:'SP',Pu:'Vu',jn:'Fn'
+ ce:'le',Lre:'Lie',bp:'Mh',Fa:'Ga',Il:'Ci',pYe:'qZe',Ed:'Wd',Sae:'vre',U$o:'SLo',
+ Dl:'al',Og:'Hg',qc:'oc',h:'p',xe:'ve',_Ao:'dCo',Id:'Kd',fl:'vi',
+ Uf:'qf',IKn:'xXn',$p:'Lh',mO:'jO',TH:'rB',nAo:'qLo',EKn:'wXn',YN:'SP',Pu:'Yu',jn:'Nn'
 })
-const warFns=dec20?['hv','WZe','KZe','qZe','fd','w9','NH']:['sv','hYe','yYe','gYe','Dd','vB','oH']
+const warFns=nuclear?['hv','YZe','GZe','VZe','fd','w9','NH']:['sv','hYe','yYe','gYe','Dd','vB','oH']
 vm.runInNewContext(warFns.map(fn).join('\n'),diplomacy)
-if(dec20)Object.assign(ctx,{sv:diplomacy.hv,gYe:diplomacy.qZe,Dd:diplomacy.fd,vB:diplomacy.w9,oH:diplomacy.NH})
+if(nuclear)Object.assign(ctx,{sv:diplomacy.hv,gYe:diplomacy.VZe,Dd:diplomacy.fd,vB:diplomacy.w9,oH:diplomacy.NH})
 const cls='local.voraxis:sporeArk'
 const mockSpace={start(c,faction,opts){
  assert.deepEqual(opts.fleet,[[cls,1]])
@@ -614,10 +628,10 @@ const hives=()=>c.factions[key].brood.worlds
  const sim={de:T.V,ft:T.J,Beo:null,Tt:{},Ds:()=>0,$t:()=>new T.J(),ln:{hSmg:{burst:3}},
    i8t:{raiderQuad:{weapon:'hSmg'}},xe:()=>{},wDn:()=>true,
    fi:(hook,...args)=>sys[hook](...args)||[]}
- const drone=bindings(sim,{de:'de',ft:'gt',Beo:'Kao',Tt:'$t',Ds:'Us',$t:'Ot',ln:'cn',
-   i8t:'_zt',xe:'ve',wDn:'gBn',fi:'wi'})
- const [seq,unit,mesh,launch,intercept,impact]=dec20
-   ? ['Gao','qao','Kao','Yao','C8','_Ye']:['Feo','Heo','Beo','jeo','h8','$Ke']
+ const drone=bindings(sim,{de:'de',ft:'gt',Beo:'sro',Tt:'$t',Ds:'Us',$t:'Ot',ln:'cn',
+   i8t:'Szt',xe:'ve',wDn:'MBn',fi:'wi'})
+ const [seq,unit,mesh,launch,intercept,impact]=nuclear
+   ? ['tro','nro','sro','aro','C8','kYe']:['Feo','Heo','Beo','jeo','h8','$Ke']
  const spawn=vm.runInNewContext('let '+seq+'=1;'+s.slice(s.indexOf('class '+unit+'{'),s.indexOf('const '+mesh+'=new'))+
    fn(launch)+fn(intercept)+fn(impact)+';'+launch,drone)
  install(api,species,T,()=>wild,()=>[],layer,spawn)
@@ -887,13 +901,13 @@ const hives=()=>c.factions[key].brood.worlds
 {
  const methods=s.slice(s.indexOf('get foodRate(){return '),s.indexOf('updateFoodPile(t=!1)'))
  const ration=s.slice(s.indexOf('updateRations(t){'),s.indexOf('updateColony(t){'))
- const [baseType,crops,stockOf,stepSite,hold,foodChange]=dec20
-   ? ['fK','ain','NZe','NZn','PEo','XAt']:['Oq','ion','lYe','aKn','c$o','hAt']
+ const [baseType,crops,stockOf,stepSite,hold,foodChange]=nuclear
+   ? ['fK','fin','FZe','qZn','QEo','oOt']:['Oq','ion','lYe','aKn','c$o','hAt']
  const table=s.match(/=({camp:[^}]+,farmField:[^}]+})/)[1]
  const helpers={jL:()=>1,K$:()=>1,Yl:()=>1,Oge:()=>1,Qa:{},lr:r=>r.def.food,
    qwo:()=>false,hxn:()=>0,jbn:.5,K8:e=>e.hold??={t:0},nFn:()=>22,nOt:()=>0,Fb:()=>648}
- const engine=bindings(helpers,{jL:'gC',K$:'xA',Yl:'cc',Oge:'Uye',Qa:'ja',lr:'hr',qwo:'fwo',
-   hxn:'R6n',jbn:'o5n',K8:'dT',nFn:'zFn',nOt:'mRt',Fb:'Zb'})
+ const engine=bindings(helpers,{jL:'gC',K$:'xA',Yl:'cc',Oge:'Uye',Qa:'ja',lr:'hr',qwo:'Two',
+   hxn:'N6n',jbn:'u5n',K8:'dT',nFn:'UFn',nOt:'kRt',Fb:'Zb'})
  const {Base,run}=vm.runInNewContext(`
   const ${crops}=${table}
   class ${baseType}{${methods} ${ration} get prodBonus(){return 2}}
@@ -925,13 +939,13 @@ const hives=()=>c.factions[key].brood.worlds
    active.fob.game=active
    sys.siteLoaded(active,null)
    vm.runInNewContext(fn(foodChange),engine)
-   const [shipStock,freeSpace,addCargo,deliver]=dec20
-     ? ['Lss','a4e','Css','Ove']:['XJn','QJn','PMe','_5e']
+   const [shipStock,freeSpace,addCargo,deliver]=nuclear
+     ? ['Hss','r4e','Bss','Rve']:['XJn','QJn','PMe','_5e']
    const land=vm.runInNewContext([fn(shipStock),fn(freeSpace),fn(addCargo),fn(deliver),
      `(g,t,n)=>{${shipStock}(g.campaign,"food",-n);return ${deliver}(g,t,{food:n})}`].join('\n'),
      bindings({$B:()=>['food'],nT:(m,k)=>m[k],bM:Math.floor,Fb:()=>648,
       NMe:t=>t.colony,_Pe:(m,k,n)=>m[k]=n,pw:m=>m.food>0},
-      {$B:'iW',nT:'wT',bM:'AM',Fb:'Zb',NMe:'o4e',_Pe:'XFe',pw:'kw'}))
+      {$B:'iW',nT:'wT',bM:'AM',Fb:'Zb',NMe:'a4e',_Pe:'QFe',pw:'kw'}))
    const minute=()=>{active._ratT=0;update.call(active,60)}
    for(let i=0;i<3;i++)minute()
    assert.equal(colony.food,0)
@@ -949,7 +963,7 @@ const hives=()=>c.factions[key].brood.worlds
    // production so the governor cannot spend the result on construction.
    // Include the site's scheduling loop. It decides which settlements
    // have a live FOB, which are skipped, and when rates must be restored.
-   const offsite=fn(dec20?'XEo':'v$o').split('if(e.occupied||(u&&!u.liveN')[0]
+   const offsite=fn(nuclear?'uLo':'v$o').split('if(e.occupied||(u&&!u.liveN')[0]
    assert(offsite.endsWith(';'))
    let rates,failDuringProduction=false
    function production(){
@@ -959,20 +973,20 @@ const hives=()=>c.factions[key].brood.worlds
    // Small frame steps queue the work, then run a separate loop after
    // skipSite has already been checked for the last site in the galaxy.
    // Keep both branches of the game's scheduler and its frame budget.
-   const scheduler=dec20?
-     s.slice(s.indexOf('const w$e=new WeakMap;let BEo='),s.indexOf(',CZn=new WeakMap,UZn='))+
-     ';'+s.slice(s.indexOf('const $lt=e=>bre.BASE'),s.indexOf('function KEo(')):
+   const scheduler=nuclear?
+     s.slice(s.indexOf('const _$e=new WeakMap;let nLo='),s.indexOf(',BZn=new WeakMap,WZn='))+
+     ';'+s.slice(s.indexOf('const Olt=e=>bre.BASE'),s.indexOf('function iLo(')):
      s.slice(s.indexOf('const JTe=new WeakMap;let f$o='),s.indexOf(',tKn=new WeakMap,nKn='))+
      ';'+s.slice(s.indexOf('const Frt=e=>kae.BASE'),s.indexOf('function y$o('))
-   const simulate=vm.runInNewContext([scheduler,fn(stepSite),fn(dec20?'xLt':'aRt'),
-     offsite+'t.stock=S}',dec20?'GEo':'m$o'].join(';'),bindings({
+   const simulate=vm.runInNewContext([scheduler,fn(stepSite),fn(nuclear?'OLt':'aRt'),
+     offsite+'t.stock=S}',nuclear?'aLo':'m$o'].join(';'),bindings({
      bo:()=>true,B7t:()=>false,rKn:(campaign,sys,p)=>({campaign,p}),ul:e=>e.colony,E8:()=>0,
      hY:()=>null,Sp:()=>1,Oge:()=>1,Hwo:()=>null,_$o:()=>({}),Ywo:production,
      jL:()=>1,j5:()=>({prod:1}),kP:()=>1,Yl:()=>1,K$:()=>1,jce:()=>({supply:1}),
      Do:()=>null,JO:()=>false,n1:()=>{},hxn:i=>i.herd.n,nFn:()=>0,hAt:engine[foodChange],Fb:helpers.Fb},
-     {bo:'ho',B7t:'sLt',rKn:'PZn',ul:'Tl',E8:'b6',hY:'iwo',Sp:'Oh',Oge:'Uye',Hwo:'ZY',_$o:'ZEo',
-      Ywo:'mwo',jL:'gC',j5:'tv',kP:'KP',Yl:'cc',K$:'xA',jce:'Kde',Do:'Ys',JO:'T7',n1:'p1',hxn:'R6n',
-      nFn:'zFn',hAt:'XAt',Fb:'Zb'}))
+     {bo:'ho',B7t:'dLt',rKn:'KZn',ul:'zl',E8:'b6',hY:'vwo',Sp:'Oh',Oge:'Uye',Hwo:'ZY',_$o:'dLo',
+      Ywo:'Awo',jL:'gC',j5:'tv',kP:'KP',Yl:'cc',K$:'xA',jce:'Kde',Do:'Ys',JO:'T7',n1:'p1',hxn:'N6n',
+      nFn:'UFn',hAt:'oOt',Fb:'Zb'}))
    const make=id=>({id,mode:'outpost',outpost:{stock:100,baseRate:4},colony:{food:50,pop:5,herd:{n:2}}})
    const remote=make('distant'),live=make('here'),skip=make('skipped'),normal=make('healthy')
    const original=globalThis.__director
@@ -1099,8 +1113,8 @@ const hives=()=>c.factions[key].brood.worlds
  const colonyCode=source('colony-system')
  const noop=()=>{}
  const burial=vm.runInNewContext('const ct={};'+
-   colonyCode.slice(colonyCode.indexOf(dec20?'const Wn={SPOILS:':'const Ln={SPOILS:'),colonyCode.indexOf(dec20?'const Nn=t=>ss':'const On=t=>Qe'))+
-   colonyCode.slice(colonyCode.indexOf('ct.colonyBurial='),colonyCode.indexOf(dec20?';const z={HP:.7':';const E={HP:.7'))+
+   colonyCode.slice(colonyCode.indexOf(nuclear?'const Wn={SPOILS:':'const Ln={SPOILS:'),colonyCode.indexOf(nuclear?'const Nn=t=>ss':'const On=t=>Qe'))+
+   colonyCode.slice(colonyCode.indexOf('ct.colonyBurial='),colonyCode.indexOf(nuclear?';const z={HP:.7':';const E={HP:.7'))+
    ';ct.colonyBurial',bindings({Bn:noop,Hn:()=>null,it:()=>false,pt:()=>({}),gt:()=>true,O:noop,
      P:noop,St:noop,bo:noop,Zs:noop,Qs:()=>({y:0}),uo:noop,p:noop},
      {Bn:'Fn',Hn:'Un',it:'it',pt:'pt',gt:'Mt',O:'O',P:'P',St:'St',bo:'bo',Zs:'rn',Qs:'nn',uo:'uo',p:'p'}))
@@ -1783,8 +1797,8 @@ assert(logs.some(l=>l.includes('last hive')))
 Object.assign(ctx,{Uf:()=>({minWar:480,peaceK:1,maxWars:2}),IKn:()=>({}),
  $p:(c,k)=>c.war.armies.filter(a=>a.key===k),mO:()=>assert.fail('truce attempted'),
  TH:()=>null,nAo:(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),EKn:{},YN:()=>1,Pu:()=>0,jn:()=>false})
-vm.runInNewContext([fn(dec20?'gCo':'DAo'),fn(dec20?'E8a':'lxa')].join('\n'),diplomacy)
-if(dec20)Object.assign(ctx,{DAo:diplomacy.gCo,lxa:diplomacy.E8a})
+vm.runInNewContext([fn(nuclear?'OCo':'DAo'),fn(nuclear?'G8a':'lxa')].join('\n'),diplomacy)
+if(nuclear)Object.assign(ctx,{DAo:diplomacy.OCo,lxa:diplomacy.G8a})
 const nox='noxian',pair=key+'|'+nox
 const neutralDeal={kind:'peace',a:'colonial',b:'frontier'}
 const sim={systems:[system(planet('NX'),nox),system(planet('VX'))],time:0,
@@ -1847,8 +1861,8 @@ if(process.argv[3]){
  assert(!clone.systems.some(s=>s.planets.some(p=>p.start&&clone.factions[key].brood.worlds[p.id])))
  // Run the installed missing-mod cleanup on a disposable campaign only.
  // Restored system ownership does not imply that added sites vanished.
- const remove=dec20?'xfs':'Ols'
- const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf(dec20?'vfs={WEAPONS:':'$ls={WEAPONS:'),s.indexOf('function '+remove+'(e,t,n,s={})'))+
+ const remove=nuclear?'Efs':'Ols'
+ const cleanup=vm.runInNewContext('const '+s.slice(s.indexOf(nuclear?'Ofs={WEAPONS:':'$ls={WEAPONS:'),s.indexOf('function '+remove+'(e,t,n,s={})'))+
    fn(remove)+';'+remove)
  const stripped=JSON.parse(JSON.stringify(c))
  const removed=cleanup(stripped,null,['local.deeprefit'])
@@ -1872,7 +1886,17 @@ globalThis.document={body:{append(el){panel=el}},createElement(){return {
  els:[],querySelectorAll(){return this.els},
  style:{},offsetWidth:400,offsetHeight:200,getBoundingClientRect(){return {left:510,top:80}},setPointerCapture(id){this.captured=id},addEventListener(){},replaceChildren(...els){this.els=els},append(el){this.els.push(el)},remove(){panel=null}
 }}}
-const hud=campaignLayer(api,{UW:{corvette:{}},jP:ce,Oa:ctx.Dd,a0Q:campaignWar},T,()=>mockSpace)
+// Queue the two setting changes like a co-op guest. Only applying the
+// orders on the host should change campaign state. This tests the order
+// boundary offline without claiming coverage of network delivery.
+const queued=[]
+let receiveScale
+const hudApi={...api,registerOrder(name,fn){
+ assert.equal(name,'setScale')
+ receiveScale=fn
+ return (...args)=>queued.push(args)
+}}
+const hud=campaignLayer(hudApi,{UW:{corvette:{}},jP:ce,Oa:ctx.Dd,a0Q:campaignWar},T,()=>mockSpace)
 hud.campaignLoaded(c)
 // The optional campaign may already be orbiting a Hive World. Give the
 // raid check two known destinations instead of assuming the player's ship
@@ -1896,8 +1920,15 @@ const guide=panel.els[3]
 assert(guide.els.some(el=>el.textContent.includes('Skyreaver')))
 const settings=c.factions[key].brood
 const before=settings.arkWait
+const initial=structuredClone(settings)
 guide.els[1].els[0].onclick()
 guide.els[2].els[2].onclick()
+assert.equal(queued.length,2)
+assert.deepEqual(settings,initial)
+assert.equal(receiveScale('arkWait',.75),'Invalid Voraxis setting')
+assert.equal(receiveScale('durationScale',-1),'Invalid Voraxis setting')
+assert.deepEqual(settings,initial)
+for(const args of queued.splice(0))receiveScale(...args)
 assert.equal(settings.arkWait,before)
 const saved=JSON.parse(JSON.stringify(c))
 layer.campaignLoaded(saved)
@@ -1907,6 +1938,8 @@ assert.equal(rollRelief(3,()=>0,0,.75).size,38)
 assert.equal(rollRelief(3,()=>0,0,1.25).size,63)
 guide.els[1].els[1].onclick()
 guide.els[2].els[1].onclick()
+for(const args of queued.splice(0))receiveScale(...args)
+console.log('Tracker changes wait for host orders and reject invalid settings')
 // A campaign saved mid-fight can include patients and open FOB timers.
 // Check each kind of row so an extra casualty cannot hide a missing world.
 const rows=panel.els[2].els.map(el=>el.textContent)
@@ -1946,8 +1979,8 @@ import {registerHooks} from 'node:module'
 const base='app://dropnauts/assets/'
 globalThis.__testThree=T
 globalThis.__testWar=campaignWar
-const startupExports=dec20
- ? ['sc as hP','Ra as hQ','Us as p$','Tx as iu','Db as e1','hn as W2','es as oS','cc as pC','BB as OU','dta as Se']
+const startupExports=nuclear
+ ? ['sc as hS','Ra as hT','Us as q0','Tx as ix','Db as e1','hn as W3','es as oT','cc as pD','BB as OV','xta as Sf']
  : ['Wl as hM','Aa as hN','Ds as pV','JA as iq','$b as e1','fn as VK','Qn as oM','Yl as pw','lB as OD','kYo as RW']
 for(const token of startupExports)assert(s.includes(token+','),token)
 const requested=[]
@@ -1961,8 +1994,8 @@ const hooks=registerHooks({
  },
  load(url,context,next){
    if(!url.startsWith(base))return next(url,context)
-   const source=!url.includes('/boot-')?'export const {ag,J,d,t,v}=globalThis.__testThree':dec20?
-     'export class hP{update(){}};export const hQ={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,p$=()=>0,iu=()=>null,W2={corvette:{}},a19=globalThis.__testWar,O_=()=>{},jW={lost:{}},zH={wildDog:{temper:"hostile"}}':
+   const source=!url.includes('/boot-')?'export const {ag,J,d,t,v}=globalThis.__testThree':nuclear?
+     'export class hS{update(){}};export const hT={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,q0=()=>0,ix=()=>null,W3={corvette:{}},a19=globalThis.__testWar,O$=()=>{},jZ={lost:{}},zI={wildDog:{temper:"hostile"}}':
      'export class hM{update(){}};export const hN={raider:{setup(){}}},eT={unarmed:{}},e1=()=>true,pV=()=>0,iq=()=>null,VK={corvette:{}},a0Q=globalThis.__testWar,OJ=()=>{},jR={lost:{}},zs={wildDog:{temper:"hostile"}}'
    return {source,format:'module',shortCircuit:true}
  }
@@ -1973,7 +2006,7 @@ document.baseURI='app://dropnauts/index.html'
 const styles=[]
 document.head={append(el){styles.push(el)}}
 document.getElementById=id=>styles.find(el=>el.id===id)
-assert(s.includes('id="gx-sum"')&&s.includes(dec20?'id="gxv-${ze}"':'id="gxv-${Te}"'))
+assert(s.includes('id="gx-sum"')&&s.includes(nuclear?'id="gxv-${ze}"':'id="gxv-${Te}"'))
 let calls=0
 for(const path of ['preload','resource','fallback']){
  const urls=[boot,three].map(u=>path==='fallback'?u:u+'?'+path)
