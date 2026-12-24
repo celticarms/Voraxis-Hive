@@ -1,6 +1,26 @@
-# Voraxis Hive 1.0.15 test notes
+# Voraxis Hive 1.0.16 test notes
 
-## Windows compatibility on Steam build 27560714
+## Steam build 27638004
+
+Voraxis Hive loaded alongside 13 other mods on Steam build 27638004. The tracker appeared before and after a campaign reload with orbital raids enabled. The live desktop hash matched the clean package. All 14 scripts registered systems and the game log showed no renderer errors.
+
+### Offline checks
+
+The installed Windows game reported `0.1.0+20261223.2324.e36e86e9` and loaded `boot-CrqmEBoS.js`. The old wildlife registration failed before a campaign could start. The game still keeps wildlife, hostile ship classes and several other hooks private. This fix depends on the current build's internal names.
+
+The desktop scanner accepted 16 files with hash `7aa27e5cabd8b492`. Two independent ZIP builds matched. All 25 checks below passed against the extracted package.
+
+- **13 checks on 27638004** covered four startup paths, denied code consent, routing, swarm behavior and health bars, shields and acid, models, GPU pose preparation, redeployment, campaign mechanics and orbital combat.
+- **Five save upgrades** covered 0.7.1 and each release from 1.0.12 through 1.0.15. The modern save tests ran through two Ark arrivals and repeated reloads.
+- **Seven regression checks on 27560714** covered the same five startup and permission cases, the campaign suite and Spore Ark combat.
+
+The [route test](test-voraxis-routes.mjs) uses the installed wildlife factory, navigation grid, path queue and JavaScript worker. It staggered 760 scouts across 32 initial search times. A scout navigating around an obstacle kept its request through a simulated native disconnect. The game also recovered when native startup was refused or the worker stopped replying. The test exposes private classes in memory only. It does not run the C++ process.
+
+In additional checks, both mod load orders worked with Beyond Mk III 0.9.2 with and without the preload list. Two read-only simulations of the same archived test campaign produced eight infested planets of 39 at hour 32 and 24 at hour 96. The starting planet stayed clear. Removing the mod still left numbered sites. Keep a pre-mod save.
+
+**Unverified** — A sustained live swarm battle on this build, C++ performance, frame rates and multiplayer. No player profile or installation was changed.
+
+## Previous 1.0.15 checks on Steam build 27560714
 
 The installed game reported `0.1.0+20261220.2320.0f1964a3` and loaded `boot-edMHXMsK.js`. The Steam Workshop and GitHub copies of 1.0.14 both failed to register wildlife with the new loader. A local adaptation already handled this build. Version 1.0.15 includes that adaptation and keeps the earlier game mappings.
 
@@ -135,6 +155,7 @@ Use the [commands in the README](README.md#compatibility-and-tests). The tests r
 | [Campaign and creatures](test-voraxis.mjs) | Difficulty scaling, rendering, FOB protection, faction withdrawals, growth, launch timing, local and cross-system travel, interceptions, diplomacy, garrisons, settlement production, feeding, recovery, air defences, tracker and purge |
 | [Creature models](test-voraxis-models.mjs) | Stock and custom models, triangle corners, animation joints, colour, fog, shadows, disposal and malformed recipes |
 | [Swarm navigation and HUD](test-voraxis-swarm.mjs) | Direct paths, blocked routes, terrain cost, fog, crowding and health bar settings |
+| [Pathfinding fallback](test-voraxis-routes.mjs) | Game grid, wildlife request queue, simulated native failures and a detour through the bundled JavaScript worker |
 | [Shield and acid](test-voraxis-shields.mjs) | Armour penetration, partial shield charges, acid duration and refresh, shield recharge delay and combat healing |
 | [Orbital combat](test-ark-combat.mjs) | Game spawn, steering, fire and damage functions against a stationary target. A lone Ark spawned with 1,700 hull, fired three guns and retreated below 425 HP. This is an isolated combat check. Player weapons are stubbed. The test also loads the bundled renderer and checks the animated 90-part model. |
 | [Pod redeployment](test-voraxis-redeploy.mjs) | Cancellation, launch, old saves, longer injuries and the four affected soldiers from an Eldeth checkpoint. The live race was tested through campaign hooks. |

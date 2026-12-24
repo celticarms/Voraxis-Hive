@@ -1,5 +1,6 @@
 // Run with Node 24 from this directory. Optional arguments are a mod
-// directory, then links, history, fallback, no-timing or blocked. Use a new Node
+// directory, then links, history, fallback, no-timing, blocked or routes,
+// then an optional path to app.asar for an earlier build. Use a new Node
 // process per mode. The game registers systems once per page load.
 //
 // A check of mod.json alone missed the break on Steam build 27545097.
@@ -13,13 +14,20 @@ import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import path from 'node:path'
 const mode=process.argv[3]||'links'
-assert(['links','history','fallback','no-timing','blocked'].includes(mode))
-const disk=fs.readFileSync('C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
+assert(['links','history','fallback','no-timing','blocked','routes'].includes(mode))
+const disk=fs.readFileSync(process.argv[4]||'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
 const assets=JSON.parse(disk.toString('utf8',16,16+disk.readUInt32LE(12))).files.dist.files.assets.files
 const asset=name=>Object.keys(assets).find(key=>key.startsWith(name+'-')&&key.endsWith('.js'))
 const base='app://dropnauts/assets/'
 const boot=asset('boot'),three=asset('three')
-assert(['boot-Bz8EROwG.js','boot-edMHXMsK.js'].includes(boot),'Recheck the private loader and tables on this build')
+assert(['boot-Bz8EROwG.js','boot-edMHXMsK.js','boot-CrqmEBoS.js'].includes(boot),'Recheck the private loader and tables on this build')
+if(mode==='routes')assert.equal(boot,'boot-CrqmEBoS.js','Recheck the private navigation classes')
+function readAsset(name){
+ const file=assets[name]
+ assert(file,'missing '+name)
+ const start=8+disk.readUInt32LE(4)+Number(file.offset)
+ return disk.toString('utf8',start,start+file.size)
+}
 // Node cannot resolve the Electron app scheme. Serve the actual JS from
 // the installed archive in memory. The mod uses normal file URLs below.
 const hooks=registerHooks({
@@ -33,10 +41,12 @@ const hooks=registerHooks({
  },
  load(url,context,next){
   if(!url.startsWith(base))return next(url,context)
-  const name=url.slice(base.length).split('?')[0],file=assets[name]
-  assert(file,'missing '+name)
-  const start=8+disk.readUInt32LE(4)+Number(file.offset)
-  const source=disk.toString('utf8',start,start+file.size)
+  const name=url.slice(base.length).split('?')[0]
+  let source=readAsset(name)
+  // Only the routes check needs a private grid and worker client. Expose
+  // them in that Node process without touching the game or the mod on disk.
+  if(mode==='routes'&&name===boot)
+   source+='\nexport {k2 as Grid,u9n as stepNav,tqt as WorkerClient,VRr as startWorker,_U as nativeState}'
   return {source,format:'module',shortCircuit:true}
  }
 })
@@ -63,7 +73,8 @@ performance.getEntriesByType=mode==='no-timing'?undefined:
   k=>k==='resource'&&mode==='history'?[boot,three].map(f=>({name:base+f})):[]
 const m=await import(base+boot)
 const T=await import(base+three)
-const [wildlife,ships,Unit,loadMods,registry,war,factions,shields]=boot==='boot-edMHXMsK.js'?
+const [wildlife,ships,Unit,loadMods,registry,war,factions,shields]=boot==='boot-CrqmEBoS.js'?
+ [m.AU,m.XH,m.i5,m.$Y,m.$t,m.Ql,m.kh,m.pi]:boot==='boot-edMHXMsK.js'?
  [m.zI,m.W3,m.hS,m._c,m.ZK,m.O$,m.jZ,m.oT]:[m.zH,m.W2,m.hP,m._b,m.ZJ,m.O_,m.jW,m.oS]
 console.log('loaded',boot,three,Object.keys(m).length,wildlife?.wildDog?.name,ships?.corvette?.name)
 
@@ -98,6 +109,14 @@ if(mode==='blocked'){
 }
 const {gameBindings}=await import(source+'main.js')
 const core=gameBindings({},m)
+assert.equal(core.za,wildlife)
+assert.equal(core.hL,Unit)
+assert.equal(core.UW,ships)
+assert.equal(core.oK,shields)
+assert.equal(core.eT,registry.WEAPONS)
+assert.equal(core.jP,registry.FACTIONS)
+assert.equal(gameBindings({},{AU:wildlife,i5:Unit}).za,undefined)
+assert.equal(gameBindings({},{AU:wildlife,XH:ships}).za,undefined)
 
 assert.equal(reports[0].scriptRan,true)
 assert.equal(reports[0].counts.registry,1)
@@ -177,6 +196,11 @@ assert.equal(list.length,46)
 assert.deepEqual([...new Set(list.map(a=>a.sp))],['vxSkitter','vxClaw','vxGuard','vxSpine','vxMother','vxSiege'].map(sp=>mod.id+':'+sp))
 assert.equal(wild.rigs.size,10)
 assert.equal(core.e1({side:'hostile',alive:true},{side:'friendly',alive:true},game),true)
+
+if(mode==='routes'){
+ const {testRoutes}=await import('./test-voraxis-routes.mjs')
+ await testRoutes(m,wild.W,readAsset(asset('path-worker')),path.join(root,'main.js'))
+}
 
 // Leave the faction blank. An anonymous army unit must inherit the
 // Hive roster from its site, turn into a creature and fill its pack.

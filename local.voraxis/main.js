@@ -357,7 +357,7 @@ async function loadBoot(base,boot){
   // the older names for players who have not received the update yet.
   // Finding a file is only the first step. setup still checks the game
   // functions before registering creatures or changing combat behaviour.
-  const builds=['edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
+  const builds=['CrqmEBoS','edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
   for(const hash of builds){
     try{return await import(base+'boot-'+hash+'.js')}
     catch{ /* A normal installation contains only one of these files. */ }
@@ -413,6 +413,11 @@ export default async function setup(api) {
 // Keep the translations here, in a private view of the module. Other
 // mods and the game still see the original exports.
 export function gameBindings(api,m){
+  // Build 27638004 changed these names when the game added native
+  // pathfinding. Both pathfinders use the same wildlife and unit tables.
+  // Test the tables themselves so changing the Gameplay setting, or the
+  // worker falling back mid-battle, never changes which hooks we install.
+  const steam27638004=m.AU?.wildDog&&m.i5?.prototype?.update&&m.XH?.corvette
   // Steam build 27560714 moved these exports again. For example, zH
   // still exists but no longer contains the wildlife definitions. Check
   // the table, soldier update and corvette together before choosing a
@@ -420,7 +425,11 @@ export function gameBindings(api,m){
   const steam27560714=m.zI?.wildDog&&m.hS?.prototype?.update&&m.W3?.corvette
   const dec20=m.zH?.wildDog && m.hP?.prototype?.update && m.W2?.corvette
   const dec19=m.zs?.wildDog && m.hM?.prototype?.update && m.VK?.corvette
-  const hooks=steam27560714?{
+  const hooks=steam27638004?{
+    za:m.AU,hL:m.i5,hM:m.i6,pT:m.qr,pu:m.q2,oK:m.pi,gT:m.hd,iq:m.iM,
+    UW:m.XH,Oa:m.Ql,O9:m.Qe,Rb:m.TK,jP:m.kh,e1:m.e5,
+    retireCamp:m.QC,retireStaging:m.IF,refreshPlanet:m.S8
+  }:steam27560714?{
     za:m.zI,hL:m.hS,hM:m.hT,pT:m.q0,pu:m.pD,oK:m.oT,gT:m.g_,iq:m.ix,
     UW:m.W3,Oa:m.O$,O9:m.OV,Rb:m.Sf,jP:m.jZ,
     retireCamp:m.Ph,retireStaging:m.Hl,refreshPlanet:m.QO
@@ -436,9 +445,10 @@ export function gameBindings(api,m){
   // The combat code uses oK for shields. The health bar code also uses
   // oK, but for display preferences. Keep their inputs separate so a
   // shield hook can never overwrite a player's choice of visible bars.
-  const hiveHud=steam27560714?{oK:m.oR,ii:m.ip,ig:m.im,g4:m.g7,g5:m.g8,gY:m.h2}:
+  const hiveHud=steam27638004?{oK:m.pg,ii:m.iE,ig:m.iC,g4:m.gd,g5:m.ge,gY:m.hh}:
+    steam27560714?{oK:m.oR,ii:m.ip,ig:m.im,g4:m.g7,g5:m.g8,gY:m.h2}:
     dec20?{oK:m.oQ,ii:m.il,ig:m.ij,g4:m.g7,g5:m.g8,gY:m.g$}:m
-  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??m.eT,
+  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??(steam27638004?m.eX:m.eT),
     jP:api.getTable?.('FACTIONS')??hooks.jP??m.jP}
 }
 

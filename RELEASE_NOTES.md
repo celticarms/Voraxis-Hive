@@ -1,16 +1,16 @@
-# Voraxis Hive 1.0.15
+# Voraxis Hive 1.0.16
 
 By **celticarms** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
 
-## Startup fix for Dropnauts build 27560714
+## Startup fix for Dropnauts build 27638004
 
-Steam build 27560714 moved the wildlife, soldier and ship tables. Version 1.0.14 could fail with “cannot register wildlife” and disable the Hive for the session. This patch reconnects those tables and the combat, health bar and campaign functions the Hive uses. Models, balance, timers and the save format are unchanged.
+Voraxis 1.0.15 could stop at “cannot register wildlife” before the campaign loaded. This patch reconnects the Hive to the updated creature, unit, ship, combat, health bar and campaign systems. It preserves all models, swarm sizes, balance, timers and save data.
 
-In a fresh Steam campaign with orbital raids enabled, the Hive registered and Ctrl+Shift+H showed the tracker and the first Spore Ark heading to Iraek III. The live check stopped before combat.
+You can leave C++ pathfinding enabled. Dropnauts handles automatic fallback. In offline tests, Skitterlings found a way around a blocked route after simulated startup refusal, disconnection and timeout. Voraxis Hive loaded alongside 13 other mods on Steam build 27638004. The tracker appeared before and after a campaign reload with orbital raids enabled. Native C++ performance and frame rates remain unverified.
 
-Back up your campaign and custom models before installing the [Windows ZIP](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.15/Voraxis-Hive-1.0.15.zip) or updating through Steam. Check **Mods → Run Code** and select **Reload mods**. Make sure everyone in co-op has the same version and files. A manual copy takes priority over Workshop.
+Back up your campaign and custom models before updating. Check **Mods → Run Code** and select **Reload mods**. Make sure everyone in co-op has the same version and files. A manual copy takes priority over Workshop.
 
-[Compatibility checks](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.15/TESTING.md) · [Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.15/local.voraxis/README.md) · [Model gallery](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.15/docs/creatures.png)
+[Compatibility checks](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.16/TESTING.md) · [Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.16/local.voraxis/README.md) · [Model gallery](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.16/docs/creatures.png)
 
 **Balance passes are ongoing.** Please include your game build, difficulty and infestation stage when you [send feedback](https://github.com/celticarms/Voraxis-Hive/issues/new). Live co-op remains untested. Beyond Mk III is optional and distributed separately.
 
