@@ -1,12 +1,12 @@
 # Voraxis Hive
 
-**Version 1.0.16** by [celticarms](https://github.com/celticarms) · [Compatibility and performance tests](TESTING.md)
+**Version 1.0.17** by [celticarms](https://github.com/celticarms) · [Compatibility and performance tests](TESTING.md)
 
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) · [Download 1.0.16 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.16/Voraxis-Hive-1.0.16.zip) · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) · [Download 1.0.17 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.17/Voraxis-Hive-1.0.17.zip) · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
-Voraxis Hive loaded alongside 13 other mods on Steam build 27638004. The tracker appeared before and after a campaign reload with orbital raids enabled.
+Voraxis Hive passed the combined Steam compatibility check for Dropnauts build 27744807. Press **Ctrl+Shift+H** to open the tracker.
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother.
 
@@ -38,6 +38,10 @@ Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 
 **Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
 The first load doubles the time remaining on Spore, Nest and Ark production timers and halves the time remaining on outpost rebuilds. Each timer keeps its percentage of progress. For example, a rebuild with 20 minutes left out of 60 now has 10 left out of 30. This change happens once. Arks already in flight keep their arrival times.
+
+## What changed in 1.0.17
+
+Restores Hive creatures, faction battles and the Spore Ark on Dropnauts build 27744807. The renderer uses named Three.js classes so the game loads the right geometry and materials. Models, swarm sizes, balance, timers and the save format are unchanged.
 
 ## What changed in 1.0.16
 
@@ -124,9 +128,9 @@ Dropnauts asks for permission to run code because [main.js](local.voraxis/main.j
 
 Read the [mixed swarm comparison](docs/gpu-animation.md) for the 1.0.11 Ironclad runs and the [earlier swarm and HUD comparison](docs/swarm-performance.md) for balance observations. The earlier [Skitterling GPU test](docs/skitterling-gpu-test.md) covers the animation change in isolation.
 
-This release targets Dropnauts `0.1.0+20261223.2324.e36e86e9` on Windows (module `CrqmEBoS`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
+This release targets Dropnauts `0.1.0+20261228.2216.9efecc7e` on Windows (module `CV1g4MUk`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-See [what we tested for 1.0.16](TESTING.md) for results and limitations. Contributors can run these checks from the repository root with Node.js 24 and a local copy of Dropnauts. Adjust the Steam path as needed.
+See [what we tested for 1.0.17](TESTING.md) for results and limitations. The repository commands below cover earlier builds. Some scripts depend on the internal names from build 27638004. The updated test tools used for 1.0.17 are separate from this release.
 
 ```powershell
 node test-voraxis-startup.mjs

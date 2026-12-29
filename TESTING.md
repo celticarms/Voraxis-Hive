@@ -1,3 +1,13 @@
+# Voraxis Hive 1.0.17 test notes
+
+## Steam build 27744807
+
+Voraxis Hive passed the combined Steam compatibility check for Dropnauts build 27744807. The live integration session used temporary mod IDs. The original release files passed separate checks and the desktop scanner reported 16 files with hash 31b9d3d5621833f2.
+
+All 33 offline checks passed. They covered startup and script consent, six faction dossiers, ten models, 760 scouts, JavaScript pathfinding recovery, orbital and ground combat, production penalties, purging, save upgrades and regression tests on 27638004. Guard 0.7.1, Astartes 0.26.2, Beyond Mk III 0.9.5 and Voraxis loaded together in both tested orders.
+
+Live multiplayer and frame rates remain unverified. Back up your campaign before updating. The game still uses private interfaces that can change with later builds.
+
 # Voraxis Hive 1.0.16 test notes
 
 ## Steam build 27638004

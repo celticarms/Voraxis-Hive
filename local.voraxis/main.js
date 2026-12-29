@@ -357,12 +357,25 @@ async function loadBoot(base,boot){
   // the older names for players who have not received the update yet.
   // Finding a file is only the first step. setup still checks the game
   // functions before registering creatures or changing combat behaviour.
-  const builds=['CrqmEBoS','edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
+  const builds=['CV1g4MUk','CrqmEBoS','edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
   for(const hash of builds){
     try{return await import(base+'boot-'+hash+'.js')}
     catch{ /* A normal installation contains only one of these files. */ }
   }
   throw Error('Voraxis Hive could not locate the Dropnauts startup module. Please report your game build and this message.')
+}
+
+// The game bundles Three.js. Build 27744807 still exports J, for example,
+// but the old Group constructor there is now a texture filter number.
+// Read the named classes once from the same copy the game uses. Keeping
+// the short names local to the Hive lets old model recipes, instancing
+// and the CPU fallback use the same classes without changing other mods.
+export function rendererBindings(module){
+  const A=module.aD
+  if(!A?.Group)return module
+  return {...module,J:A.Group,V:A.Vector3,n:A.Matrix4,v:A.Mesh,t:A.MeshLambertMaterial,
+    ag:A.OctahedronGeometry,B:A.BoxGeometry,c:A.CylinderGeometry,d:A.ConeGeometry,
+    f:A.SphereGeometry,a4:A.DynamicDrawUsage,a5:A.InstancedMesh}
 }
 
 // Dropnauts calls this function once with the modding tools in api.
@@ -375,14 +388,15 @@ export default async function setup(api) {
   const boot=find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
   const threeURL=find(/\/three-[\w-]+\.js(?:\?.*)?$/)
 
-  const [loaded,three]=await Promise.all([
-    loadBoot(base,boot),
-    import(threeURL||base+'three-DNGhLaq4.js')
-  ])
+  const loaded=await loadBoot(base,boot)
+  // A cached page may expose neither module URL. Match the renderer to
+  // the loaded game even when the performance timing API is unavailable.
+  const renderer=loaded.DO?.wildDog?'three-BqrrMk75.js':'three-DNGhLaq4.js'
+  const three=rendererBindings(await import(threeURL||base+renderer))
   const core=gameBindings(api,loaded)
   if(core.za?.wildDog?.temper!=='hostile'||!Object.isExtensible(core.za))
     throw Error('Voraxis Hive cannot register wildlife on this Dropnauts build. Please report the game version and '+(boot?.split('/').pop()||'startup module name if known'))
-  if(!three.ag||!three.J)
+  if(typeof three.ag!=='function'||typeof three.J!=='function')
     throw Error('Voraxis Hive cannot find the renderer on this Dropnauts build. Please report the game version.')
 
   // Wildlife and vehicles can finish loading later. Passing functions into
@@ -413,6 +427,10 @@ export default async function setup(api) {
 // Keep the translations here, in a private view of the module. Other
 // mods and the game still see the original exports.
 export function gameBindings(api,m){
+  // The menu update also moved the tables used in battle. On this build
+  // jP reads the site roster. In our local view jP is the faction table.
+  // Check all three sentinels before selecting a complete set of hooks.
+  const steam27744807=m.DO?.wildDog&&m.hE?.prototype?.update&&m.AB?.corvette
   // Build 27638004 changed these names when the game added native
   // pathfinding. Both pathfinders use the same wildlife and unit tables.
   // Test the tables themselves so changing the Gameplay setting, or the
@@ -425,7 +443,11 @@ export function gameBindings(api,m){
   const steam27560714=m.zI?.wildDog&&m.hS?.prototype?.update&&m.W3?.corvette
   const dec20=m.zH?.wildDog && m.hP?.prototype?.update && m.W2?.corvette
   const dec19=m.zs?.wildDog && m.hM?.prototype?.update && m.VK?.corvette
-  const hooks=steam27638004?{
+  const hooks=steam27744807?{
+    za:m.DO,hL:m.hE,hM:m.jb,pT:m.rV,pu:m.rB,oK:m.qO,gT:m.ib,iq:m.jP,
+    UW:m.AB,Oa:m.TL,O9:m.TE,Rb:m.Xr,jP:m.lp,e1:m.eE,
+    retireCamp:m.U0,retireStaging:m.LT,refreshPlanet:m.VK
+  }:steam27638004?{
     za:m.AU,hL:m.i5,hM:m.i6,pT:m.qr,pu:m.q2,oK:m.pi,gT:m.hd,iq:m.iM,
     UW:m.XH,Oa:m.Ql,O9:m.Qe,Rb:m.TK,jP:m.kh,e1:m.e5,
     retireCamp:m.QC,retireStaging:m.IF,refreshPlanet:m.S8
@@ -445,10 +467,11 @@ export function gameBindings(api,m){
   // The combat code uses oK for shields. The health bar code also uses
   // oK, but for display preferences. Keep their inputs separate so a
   // shield hook can never overwrite a player's choice of visible bars.
-  const hiveHud=steam27638004?{oK:m.pg,ii:m.iE,ig:m.iC,g4:m.gd,g5:m.ge,gY:m.hh}:
+  const hiveHud=steam27744807?{oK:m.qM,ii:m.jG,ig:m.jE,g4:m.gN,g5:m.gO,gY:m.ig}:
+    steam27638004?{oK:m.pg,ii:m.iE,ig:m.iC,g4:m.gd,g5:m.ge,gY:m.hh}:
     steam27560714?{oK:m.oR,ii:m.ip,ig:m.im,g4:m.g7,g5:m.g8,gY:m.h2}:
     dec20?{oK:m.oQ,ii:m.il,ig:m.ij,g4:m.g7,g5:m.g8,gY:m.g$}:m
-  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??(steam27638004?m.eX:m.eT),
+  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??(steam27744807?m.fo:steam27638004?m.eX:m.eT),
     jP:api.getTable?.('FACTIONS')??hooks.jP??m.jP}
 }
 
@@ -3455,6 +3478,8 @@ function tracker(api){
     }
     place()
   }
+  // The new registerAction API accepts Shift and Alt but cannot bind Ctrl.
+  // Keep the original chord here so it won't claim the game's H or Shift+H.
   window.addEventListener('keydown',e=>{
     if(e.repeat||!e.ctrlKey||!e.shiftKey||e.code!=='KeyH'||!ledger(current))return
 
