@@ -357,7 +357,7 @@ async function loadBoot(base,boot){
   // the older names for players who have not received the update yet.
   // Finding a file is only the first step. setup still checks the game
   // functions before registering creatures or changing combat behaviour.
-  const builds=['CV1g4MUk','CrqmEBoS','edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
+  const builds=['BXxf1g9f','CV1g4MUk','CrqmEBoS','edMHXMsK','Bz8EROwG','6XlmGVVQ','C3iwc6_q','BvNZvVKJ','Ic72MHNm','DDGX5QbZ']
   for(const hash of builds){
     try{return await import(base+'boot-'+hash+'.js')}
     catch{ /* A normal installation contains only one of these files. */ }
@@ -420,17 +420,26 @@ export default async function setup(api) {
 // The game exposes weapons and factions by stable table names. Wildlife,
 // enemy ship classes and combat functions still live in the game's own
 // startup module. Its short export names can move with every build.
-// Match a whole build using wildlife, a soldier and a ship before taking
-// any of its functions. Picking the first available name for each job is
+// Identify the battle tables first, then check the campaign functions
+// as a group. Picking the first available name for each job is
 // risky. On build 27545097 the old soldier class name now holds armour
 // settings. The old health bar settings name also points at a function.
 // Keep the translations here, in a private view of the module. Other
 // mods and the game still see the original exports.
 export function gameBindings(api,m){
-  // The menu update also moved the tables used in battle. On this build
-  // jP reads the site roster. In our local view jP is the faction table.
-  // Check all three sentinels before selecting a complete set of hooks.
-  const steam27744807=m.DO?.wildDog&&m.hE?.prototype?.update&&m.AB?.corvette
+  // These two builds share all three battle tables. A successful wildlife
+  // spawn tells us nothing about whether we can place an outpost. In
+  // 27749666 TE became a settings object. Calling it used to disable the
+  // whole Hive the first time a saved outbreak needed its missing sites.
+  // Check the land search, territory, camps, map cache and dossier list
+  // together before registering anything. This also works when a cached
+  // page gives us no startup filename to identify the build.
+  const menus=m.DO?.wildDog&&m.hE?.prototype?.update&&m.AB?.corvette
+  const campaignReady=(rows,...functions)=>Array.isArray(rows)&&functions.every(f=>typeof f==='function')
+  const steam27749666=menus&&campaignReady(m.Xv,m.TI,m.TP,m.U4,m.LX,m.VO)
+  const steam27744807=menus&&campaignReady(m.Xr,m.TE,m.TL,m.U0,m.LT,m.VK)
+  if(menus&&!steam27749666&&!steam27744807)
+    throw Error('Voraxis Hive cannot identify the campaign and outpost functions on this Dropnauts build')
   // Build 27638004 changed these names when the game added native
   // pathfinding. Both pathfinders use the same wildlife and unit tables.
   // Test the tables themselves so changing the Gameplay setting, or the
@@ -443,10 +452,14 @@ export function gameBindings(api,m){
   const steam27560714=m.zI?.wildDog&&m.hS?.prototype?.update&&m.W3?.corvette
   const dec20=m.zH?.wildDog && m.hP?.prototype?.update && m.W2?.corvette
   const dec19=m.zs?.wildDog && m.hM?.prototype?.update && m.VK?.corvette
-  const hooks=steam27744807?{
+  const hooks=menus?{
     za:m.DO,hL:m.hE,hM:m.jb,pT:m.rV,pu:m.rB,oK:m.qO,gT:m.ib,iq:m.jP,
-    UW:m.AB,Oa:m.TL,O9:m.TE,Rb:m.Xr,jP:m.lp,e1:m.eE,
-    retireCamp:m.U0,retireStaging:m.LT,refreshPlanet:m.VK
+    UW:m.AB,jP:m.lp,e1:m.eE,
+    ...(steam27749666?{
+      Oa:m.TP,O9:m.TI,Rb:m.Xv,retireCamp:m.U4,retireStaging:m.LX,refreshPlanet:m.VO
+    }:{
+      Oa:m.TL,O9:m.TE,Rb:m.Xr,retireCamp:m.U0,retireStaging:m.LT,refreshPlanet:m.VK
+    })
   }:steam27638004?{
     za:m.AU,hL:m.i5,hM:m.i6,pT:m.qr,pu:m.q2,oK:m.pi,gT:m.hd,iq:m.iM,
     UW:m.XH,Oa:m.Ql,O9:m.Qe,Rb:m.TK,jP:m.kh,e1:m.e5,
@@ -467,11 +480,11 @@ export function gameBindings(api,m){
   // The combat code uses oK for shields. The health bar code also uses
   // oK, but for display preferences. Keep their inputs separate so a
   // shield hook can never overwrite a player's choice of visible bars.
-  const hiveHud=steam27744807?{oK:m.qM,ii:m.jG,ig:m.jE,g4:m.gN,g5:m.gO,gY:m.ig}:
+  const hiveHud=menus?{oK:m.qM,ii:m.jG,ig:m.jE,g4:m.gN,g5:m.gO,gY:m.ig}:
     steam27638004?{oK:m.pg,ii:m.iE,ig:m.iC,g4:m.gd,g5:m.ge,gY:m.hh}:
     steam27560714?{oK:m.oR,ii:m.ip,ig:m.im,g4:m.g7,g5:m.g8,gY:m.h2}:
     dec20?{oK:m.oQ,ii:m.il,ig:m.ij,g4:m.g7,g5:m.g8,gY:m.g$}:m
-  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??(steam27744807?m.fo:steam27638004?m.eX:m.eT),
+  return {...m,...hooks,hiveHud,eT:api.getTable?.('WEAPONS')??(menus?m.fo:steam27638004?m.eX:m.eT),
     jP:api.getTable?.('FACTIONS')??hooks.jP??m.jP}
 }
 
@@ -2779,7 +2792,8 @@ export function campaignLayer(api,core,T,space=()=>null){
         for(let j=0;j<120;j++){
           const lat=((n*37+j*17)%121)-60,lon=((n*137+j*83)%360)-180
           const point=core.O9?core.O9(p,lat,lon,1,8):{lat,lon}
-          if(!point||p.sites.some(x=>Math.hypot(x.lat-point.lat,
+          if(!Number.isFinite(point?.lat)||!Number.isFinite(point.lon))continue
+          if(p.sites.some(x=>Math.hypot(x.lat-point.lat,
             ((x.lon-point.lon+540)%360)-180)<(j<90?6:1)))continue
           site={id,...point,name:postLabel(n),status:'unknown',mode:'fob',type:'rural'}
           p.sites.push(site)

@@ -1,3 +1,13 @@
+# Voraxis Hive 1.0.18 test notes
+
+## Steam build 27749666
+
+In a combined Steam check with 19 mods, the Hive restored three distinct stage-one outposts. All three stayed in place after a quickload and further campaign ticks. That session used temporary mod IDs. The desktop scanner verified the 16 original release files with hash 27b6f896b910a120.
+
+All 44 offline checks passed. Starting from a campaign with no outposts at stage one, initialization, loading and ticking each recovered the same three locations on land. Two reloads and six more ticks per case produced no duplicates. Other checks covered consent, save upgrades, previous builds, 760 scouts, fallback pathfinding, faction portraits, camps, orbital raids, food and supply penalties, and liberation.
+
+Live co-op and a full combat playthrough remain unverified for this release. Back up your campaign before updating. The Hive still depends on internal game functions that can move between builds.
+
 # Voraxis Hive 1.0.17 test notes
 
 ## Steam build 27744807
