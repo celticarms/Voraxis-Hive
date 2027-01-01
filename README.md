@@ -1,12 +1,12 @@
 # Voraxis Hive
 
-**Version 1.0.18** by [celticarms](https://github.com/celticarms) · [Compatibility and performance tests](TESTING.md)
+**Version 1.0.19** by [celticarms](https://github.com/celticarms) · [Compatibility and performance tests](TESTING.md)
 
 ![Voraxis Hive 1.0. A Spore Ark approaches a planet.](docs/spore-ark.png)
 
-[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) · [Download 1.0.18 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.18/Voraxis-Hive-1.0.18.zip) · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106) · [Download 1.0.19 for Windows](https://github.com/celticarms/Voraxis-Hive/releases/download/v1.0.19/Voraxis-Hive-1.0.19.zip) · [Field guide](local.voraxis/README.md) · [Release notes](RELEASE_NOTES.md) · [All versions](HISTORY.md) · [Checksums](SHA256SUMS.txt)
 
-Voraxis Hive passed the combined Steam compatibility check for Dropnauts build 27749666. Press **Ctrl+Shift+H** to open the tracker.
+For Dropnauts build 27749666. Press **Ctrl+Shift+H** to track the Hive.
 
 Voraxis Hive adds a hostile faction to **Dropnauts**. The Hive refuses truces, captures systems and sends living Spore Arks to seed new worlds. You can intercept an Ark in orbit or land a squad and fight your way to the Broodmother.
 
@@ -38,6 +38,10 @@ Under [Galaxy Options](docs/new-campaign.jpg), Voraxis joins automatically. The 
 **Updating from 0.7.1?** Back up your save and move the old `local.voraxis` folder outside `mods` before extracting the new copy. To roll back, restore the old folder and your pre-update save together.
 
 The first load doubles the time remaining on Spore, Nest and Ark production timers and halves the time remaining on outpost rebuilds. Each timer keeps its percentage of progress. For example, a rebuild with 20 minutes left out of 60 now has 10 left out of 30. This change happens once. Arks already in flight keep their arrival times.
+
+## What changed in 1.0.19
+
+Local engineers could call themselves the “Voraxis Directorate” after a nearby Hive outpost. New outposts now use names that Dropnauts skips when naming local factions. Load an existing save to correct a borrowed name when the founding site confirms the link. The engineers keep their troops and territory, and your outpost progress stays intact.
 
 ## What changed in 1.0.18
 
@@ -134,7 +138,7 @@ Read the [mixed swarm comparison](docs/gpu-animation.md) for the 1.0.11 Ironclad
 
 This release targets Dropnauts `0.1.0+20261229.0325.d04f608e` on Windows (module `BXxf1g9f`). For co-op, match versions, gameplay files, load order and script permissions. Live co-op is unverified. Game updates can change the internal modules the Hive uses. If loading fails, include the game build and the message under **Mods → Show Problems** in a [bug report](https://github.com/celticarms/Voraxis-Hive/issues).
 
-See [what we tested for 1.0.18](TESTING.md) for results and limitations. The repository commands below cover earlier builds. Some scripts depend on the internal names from build 27638004. The updated test tools used for 1.0.18 are separate from this release.
+See [what we tested for 1.0.19](TESTING.md) for results and limitations. The repository commands below cover earlier builds. Some scripts depend on the internal names from build 27638004. The updated test tools used for 1.0.19 are separate from this release.
 
 ```powershell
 node test-voraxis-startup.mjs

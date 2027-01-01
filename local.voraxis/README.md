@@ -1,8 +1,8 @@
-# Voraxis Hive 1.0.18
+# Voraxis Hive 1.0.19
 
 By **celticarms** · [GitHub](https://github.com/celticarms/Voraxis-Hive) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
 
-Fixes outpost placement on Dropnauts build 27749666. Loading an affected campaign restores missing Voraxis outposts and keeps existing progress. Press **Ctrl+Shift+H** to open the Hive tracker. Models, swarm sizes, combat balance, campaign timers and the save format are unchanged.
+Local factions could borrow the name of a Voraxis outpost. A “Voraxis Directorate” with human engineers was a separate group of Technocrats. This update prevents the mix-up and corrects saved names when the founding site confirms the connection. Troops, territory and progress stay unchanged. Press **Ctrl+Shift+H** to track the actual Hive.
 
 **Balance passes are ongoing.** We’re still tuning swarm sizes and combat difficulty. On Ironclad, the first wave can overrun a fortified settlement even with an endgame squad. If a fight feels too easy or too hard, tell us your difficulty, infestation stage, squad gear and what happened. [Share feedback on GitHub](https://github.com/celticarms/Voraxis-Hive/issues/new) or in the [Workshop comments](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106).
 
@@ -11,7 +11,7 @@ Fixes outpost placement on Dropnauts build 27749666. Loading an affected campaig
 ## Install or update on Windows
 
 1. Back up your campaign and close Dropnauts. For an update, move your old `local.voraxis` folder out of the mods directory.
-2. Extract `Voraxis-Hive-1.0.18.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
+2. Extract `Voraxis-Hive-1.0.19.zip` into `%APPDATA%\Dropnauts\mods`. Check that `local.voraxis\mod.json` sits directly inside the mods directory. Back up any custom models before updating.
 3. Enable **Voraxis Hive** and allow code in the Mods menu. Leave standalone Riftclaw Brood disabled to avoid duplicate encounters. Select **Reload mods**.
 4. Open a campaign and press **Ctrl+Shift+H** to check your tracker. Beyond Mk III is optional.
 
@@ -208,7 +208,7 @@ The flight clock starts at launch. Travel takes 10 campaign minutes within a sys
 
 ## Unlocking the Broodmother
 
-Open the infected planet's **Site List** and land at a numbered **Voraxis Outpost**. Destroy its Hive Spire and all guards. Each site counts once until it regrows. Player settlements and other factions' camps never count.
+Open the infected planet's **Site List** and land at a numbered **VORAXIS OUTPOST**. Destroy its Hive Spire and all guards. Each site counts once until it regrows. Player settlements and other factions' camps never count.
 
 | Stage | Skitterlings | Riftclaws | Warriors | Spinecasters | Siege Behemoths | Broodmothers | Total guards |
 |---|---:|---:|---:|---:|---:|---:|---:|

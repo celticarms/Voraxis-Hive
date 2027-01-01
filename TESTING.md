@@ -1,3 +1,13 @@
+# Voraxis Hive 1.0.19 test notes
+
+## Steam build 27749666
+
+We reproduced the “Voraxis Directorate” name in a separate Steam campaign. With the same planet and random seed, a new band of engineers took the name “Thalidan Directorate” from the planet. We then saved the old name with one of three outposts cleared. After two quickloads and further campaign ticks, the engineers still had their original troops, territory and faction ID under the corrected name. The Hive retained all six creature types. The tracker opened with Ctrl+Shift+H and still showed one outpost cleared. Orbital raids stayed enabled.
+
+The session used a temporary mod ID and a separate test script to isolate it from Workshop subscriptions. The desktop scanner checked all 16 original release files and reported hash 97dd3c07f9dea25a.
+
+All 44 offline checks passed, including eight save upgrade paths, script consent, outpost placement, the 760-scout routing test, combat, orbital raids and loading alongside Guard, Ironwake and Beyond Mk III. The live test covered campaign behavior. Live co-op and a full combat playthrough remain unverified for this update.
+
 # Voraxis Hive 1.0.18 test notes
 
 ## Steam build 27749666

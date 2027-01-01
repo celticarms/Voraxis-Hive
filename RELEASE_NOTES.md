@@ -1,16 +1,16 @@
-# Voraxis Hive 1.0.18
+# Voraxis Hive 1.0.19
 
 By **celticarms** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3858662106)
 
-## Compatibility with Dropnauts build 27749666
+## Local faction names on Dropnauts build 27749666
 
-Fixes a campaign error in Dropnauts build 27749666 that stopped the Hive from placing outposts. Load your affected save to restore the missing sites. Existing outposts and cleared sites keep their progress. Models, balance, timers and the save format are unchanged.
+Local engineers could call themselves the “Voraxis Directorate” after a nearby Hive outpost. New outposts now use names that Dropnauts skips when naming local factions. Load an existing save to correct a borrowed name when the founding site confirms the link. The engineers keep their troops and territory, and your outpost progress stays intact.
 
-Voraxis Hive passed the combined Steam compatibility check for Dropnauts build 27749666. The Steam test confirmed three distinct outposts after reload and further campaign updates. Press **Ctrl+Shift+H** to open the tracker.
+Press **Ctrl+Shift+H** to find the Voraxis Hive and track its Spore Arks. This update leaves combat balance and campaign timers unchanged.
 
 Back up your campaign and custom models before updating. Check **Mods → Run Code** and select **Reload mods**. Make sure everyone in co-op has the same version and files. A manual copy takes priority over Workshop.
 
-[Compatibility checks](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.18/TESTING.md) · [Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.18/local.voraxis/README.md) · [Model gallery](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.18/docs/creatures.png)
+[Compatibility checks](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.19/TESTING.md) · [Field guide](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.19/local.voraxis/README.md) · [Model gallery](https://github.com/celticarms/Voraxis-Hive/blob/v1.0.19/docs/creatures.png)
 
 **Balance passes are ongoing.** Please include your game build, difficulty and infestation stage when you [send feedback](https://github.com/celticarms/Voraxis-Hive/issues/new). Live co-op remains untested. Beyond Mk III is optional and distributed separately.
 

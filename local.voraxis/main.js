@@ -2603,6 +2603,47 @@ const required=a=>3*2**(a.stage-1)
 const rebuildTime=30*minute
 const unlocked=a=>(a.cleared?.length||0)>=required(a)
 const postLabel=n=>'Voraxis Outpost '+String(n).padStart(2,'0')
+// Dropnauts can name a local human faction after the first word of a
+// nearby site. "Voraxis Outpost 02" gave a group of Technocrats the
+// name "Voraxis Directorate". They kept their own troops and diplomacy.
+// The game skips uppercase map codes when choosing place names.
+// Capitalize the entire site label, including the cleared suffix, so
+// the generator falls back to the planet or its own seeded name. Keep
+// normal capitalization in alerts, which never supply place names.
+const postSiteName=(n,cleared=false)=>postLabel(n).toUpperCase()+(cleared?' (CLEARED)':'')
+
+// A saved local faction already has a name. Only repair it if its own
+// founding record points to one of our numbered landing sites on its
+// home planet. A matching word alone could be a player or another mod's
+// choice. The faction key, agreements, engineers and land all stay put.
+function repairPostNames(c,api){
+  for(const [key,sub] of Object.entries(c.subfactions||{})){
+    if(!sub||sub.key!==key||sub.roster!==key||!key.startsWith('sf:'+sub.home+':')||
+       typeof sub.name!=='string'||typeof sub.short!=='string'||
+       !/^(?:the )?Voraxis[ -]/.test(sub.name)||!sub.short.startsWith('Voraxis'))continue
+    const id=sub.band?.site??sub.local?.sites?.[0]
+    if(typeof id!=='string'||!id.startsWith(sub.home+'-vxpost-'))continue
+    const p=c.systems.flatMap(s=>s.planets).find(p=>p.id===sub.home)
+    const site=p?.sites?.find(s=>s.id===id)
+    if(!site||site.outpost||site.mode==='outpost'||
+       !(site[postField]||/^Ruins of Voraxis Outpost \d+$/i.test(site.name)))continue
+    const place=String(p.name||'').match(/[a-z]{4,}/ig)?.find(word=>!/^voraxis$/i.test(word))||'Local'
+    const old=sub.name
+    sub.name=old.replace('Voraxis',place)
+    sub.short=sub.short.replace('Voraxis',place)
+
+    // The game may have built its menus before campaignLoaded fires.
+    // Refresh just the display fields of matching live rows through the
+    // mod API. If the rows have yet to be built, the game will read the
+    // corrected names directly from the campaign when it creates them.
+    for(const table of ['FACTIONS','ROSTERS']){
+      const row=api.getTable?.(table)?.[key]
+      if(!row?.subfaction||row.name!==old)continue
+      const fields=table==='FACTIONS'?{name:sub.name,short:sub.short}:{name:sub.name}
+      api.patchTable({table,patch:{[key]:fields},onError:'skip'})
+    }
+  }
+}
 const bossRole=a=>'vx'+a.serial+'-boss-'+(a.gate||0)
 const postRole=(a,n)=>'vxPost-'+a.serial+'-'+n+'-'+(a.rebuilds?.[n]||0)+'-'
 // Each stage adds eleven guards. The spire stays in slot zero and every
@@ -2795,14 +2836,14 @@ export function campaignLayer(api,core,T,space=()=>null){
           if(!Number.isFinite(point?.lat)||!Number.isFinite(point.lon))continue
           if(p.sites.some(x=>Math.hypot(x.lat-point.lat,
             ((x.lon-point.lon+540)%360)-180)<(j<90?6:1)))continue
-          site={id,...point,name:postLabel(n),status:'unknown',mode:'fob',type:'rural'}
+          site={id,...point,status:'unknown',mode:'fob',type:'rural'}
           p.sites.push(site)
           break
         }
       }
       if(!site)continue
       site[postField]=n
-      site.name=postLabel(n)+(a.cleared.includes(n)?' (cleared)':'')
+      site.name=postSiteName(n,a.cleared.includes(n))
     }
   }
   function seed(c,s,p){
@@ -2871,6 +2912,7 @@ export function campaignLayer(api,core,T,space=()=>null){
   function init(c){
     if(!c?.war||!c.factions||!c.systems?.length)return
     upgradeSites(c)
+    repairPostNames(c,api)
     prepareDirector()
     const row=c.factions[hiveKey]??={log:[],tributes:0}
 
@@ -3008,7 +3050,7 @@ export function campaignLayer(api,core,T,space=()=>null){
     if(!a)return
     // Keep visited terrain and player builds intact after liberation.
     for(const site of p.sites)if(site[postField]){
-      site.name='Ruins of '+postLabel(site[postField])
+      site.name='RUINS OF '+postSiteName(site[postField])
       delete site[postField]
     }
     delete h.worlds[p.id]
@@ -3205,7 +3247,7 @@ export function campaignLayer(api,core,T,space=()=>null){
       }
       a.cleared.push(n)
       a.rebuildLeft??=rebuildTime
-      g.site.name=postLabel(n)+' (cleared)'
+      g.site.name=postSiteName(n,true)
       const message=postLabel(n)+' cleared • '+a.cleared.length+'/'+required(a)+
         (unlocked(a)?' • '+bossName(a)+' waves unlocked.':' • Reinforcements every 2 min. Extract or hold.')
       g.alert?.(message,'info',7)
